@@ -1,0 +1,1 @@
+{"name":"bob-api","private":true,"type":"module","scripts":{"dev":"tsx watch src/index.ts","build":"tsc","start":"node dist/index.js"},"dependencies":{"cloudinary":"^2.12.0","cors":"^2","express":"^5","pg":"^8.23.1"},"devDependencies":{"@types/cors":"^2","@types/express":"^5","@types/node":"^22","tsx":"^4","typescript":"^5"}}

@@ -1,0 +1,71 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import ImagePlaceholder from "@/components/ImagePlaceholder";
+
+export type GalleryCategory = string;
+export type GalleryItem = { id?: string; title: string; description: string; category: GalleryCategory; imageLabel: string; ratio: string; image?: string };
+const defaultCategories = ["All", "Club", "Rides", "Community", "BRM"];
+const pageSize = 9;
+const Arrow = () => <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className="size-3.5"><path d="M4 12 12 4M5 4h7v7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+
+export default function GalleryBrowser({ items, extraItems = [], loadPublicUploads = true, hiddenIds = [], onDelete }: { items: GalleryItem[]; extraItems?: GalleryItem[]; loadPublicUploads?: boolean; hiddenIds?: string[]; onDelete?: (item: GalleryItem) => void }) {
+  const [category, setCategory] = useState("All");
+  const [categoryOptions, setCategoryOptions] = useState(defaultCategories);
+  const [page, setPage] = useState(0);
+  const [uploadedItems, setUploadedItems] = useState<GalleryItem[]>([]);
+  const [remoteHiddenIds, setRemoteHiddenIds] = useState<string[]>([]);
+  useEffect(() => {
+    const api = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+    fetch(`${api}/api/public/categories`).then((response) => response.ok ? response.json() : []).then((rows) => {
+      if (Array.isArray(rows)) setCategoryOptions(["All", ...new Set([...defaultCategories.slice(1), ...rows.filter((row): row is string => typeof row === "string")])]);
+    }).catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    if (!loadPublicUploads) return;
+    const api = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+    fetch(`${api}/api/public/gallery`).then((response) => response.ok ? response.json() : { items: [], hiddenIds: [] }).then((result) => {
+      if (Array.isArray(result.items)) setUploadedItems(result.items.map((row: { id: string; title: string; description: string; category: GalleryCategory; image: string; ratio: string }) => ({ ...row, imageLabel: row.title })));
+      if (Array.isArray(result.hiddenIds)) setRemoteHiddenIds(result.hiddenIds);
+    }).catch(() => undefined);
+  }, [loadPublicUploads]);
+  const hidden = useMemo(() => new Set([...hiddenIds, ...remoteHiddenIds]), [hiddenIds, remoteHiddenIds]);
+  const allItems = useMemo(() => [...items, ...extraItems, ...uploadedItems].filter((item) => !item.id || !hidden.has(item.id)), [items, extraItems, uploadedItems, hidden]);
+  const filtered = useMemo(() => category === "All" ? allItems : allItems.filter((item) => item.category === category), [category, allItems]);
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const visible = filtered.slice(page * pageSize, (page + 1) * pageSize);
+
+  const chooseCategory = (next: string) => {
+    setCategory(next);
+    setPage(0);
+  };
+
+  return (
+    <>
+      <div className="gallery-filters" role="group" aria-label="Filter gallery by category">
+        {categoryOptions.map((item) => <button key={item} type="button" className={category === item ? "is-active" : ""} aria-pressed={category === item} onClick={() => chooseCategory(item)}>{item}</button>)}
+      </div>
+      <div className="gallery-masonry" aria-live="polite">
+        {visible.map((item, index) => (
+          <article key={`${item.title}-${index}`} className="gallery-card" data-reveal>
+            {onDelete && item.id ? <button type="button" className="gallery-card__admin-picture" aria-label={`Remove ${item.title} from the gallery`} onClick={() => onDelete(item)}>{item.image ? <img src={item.image} alt={item.imageLabel} className="gallery-card__image gallery-card__photo" style={{ aspectRatio: item.ratio }} /> : <ImagePlaceholder label={item.imageLabel} className="gallery-card__image" style={{ aspectRatio: item.ratio }} />}<span>Remove post</span></button> : item.image ? <img src={item.image} alt={item.imageLabel} className="gallery-card__image gallery-card__photo" style={{ aspectRatio: item.ratio }} /> : <ImagePlaceholder label={item.imageLabel} className="gallery-card__image" style={{ aspectRatio: item.ratio }} />}
+            <div className="gallery-card__copy">
+              <span className="gallery-card__category">{item.category}</span>
+              <h2>{item.title} <Arrow /></h2>
+              <p>{item.description}</p>
+            </div>
+          </article>
+        ))}
+      </div>
+      {pageCount > 1 && <nav className="gallery-pagination" aria-label="Gallery pages">
+        <span>{String(page + 1).padStart(2, "0")} / {String(pageCount).padStart(2, "0")}</span>
+        <div>
+          <button type="button" disabled={page === 0} onClick={() => setPage((n) => Math.max(0, n - 1))} aria-label="Previous gallery page">←</button>
+          {Array.from({ length: pageCount }, (_, index) => <button type="button" key={index} className={page === index ? "is-current" : ""} aria-current={page === index ? "page" : undefined} onClick={() => setPage(index)}>{String(index + 1).padStart(2, "0")}</button>)}
+          <button type="button" disabled={page === pageCount - 1} onClick={() => setPage((n) => Math.min(pageCount - 1, n + 1))} aria-label="Next gallery page">→</button>
+        </div>
+      </nav>}
+      {filtered.length === 0 && <p className="gallery-empty">No moments in this category yet.</p>}
+    </>
+  );
+}
