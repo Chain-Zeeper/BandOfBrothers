@@ -310,6 +310,18 @@ router.patch("/api/admin/messages/:id/read", requireAdmin, async (req, res) => {
   await saveLines("messages.jsonl", rows.map((item) => item.id === req.params.id ? { ...item, read: true } : item));
   res.json({ ok: true });
 });
+router.patch("/api/admin/messages/:id/important", requireAdmin, async (req, res) => {
+  if (typeof req.body?.important !== "boolean") { res.status(400).json({ error: "Choose whether this message is important." }); return; }
+  const id = String(req.params.id); const rows = await readLines("messages.jsonl"); const found = rows.some((item) => item.id === id);
+  if (!found) { res.status(404).json({ error: "Message not found." }); return; }
+  await saveLines("messages.jsonl", rows.map((item) => item.id === id ? { ...item, important: req.body.important } : item));
+  res.json({ ok: true, important: req.body.important });
+});
+router.delete("/api/admin/messages/:id", requireAdmin, async (req, res) => {
+  const id = String(req.params.id); const rows = await readLines("messages.jsonl"); const next = rows.filter((item) => item.id !== id);
+  if (next.length === rows.length) { res.status(404).json({ error: "Message not found." }); return; }
+  await saveLines("messages.jsonl", next); res.json({ ok: true });
+});
 router.get("/api/admin/brm-registrations", requireAdmin, async (_req, res) => res.json(await readLines("brm-registrations.jsonl")));
 router.patch("/api/admin/brm-registrations/:id/read", requireAdmin, async (req, res) => {
   const rows = await readLines("brm-registrations.jsonl"); const found = rows.some((item) => item.id === req.params.id);
