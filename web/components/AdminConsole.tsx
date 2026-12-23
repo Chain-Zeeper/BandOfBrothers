@@ -17,7 +17,7 @@ type Message = { id: string; name: string; email: string; message: string; read:
 type Gallery = { id: string; title: string; description: string; category: string; image: string; imagePublicId?: string; ratio: string; at: string };
 type Registration = { id: string; name: string; email: string; phone: string; cidNumber: string; dzongkhag: string; motorcycle: string; emergencyContact: string; experience: string; bloodGroup: string; mealPreference: string; shirtSize: string; affiliation: string; pillion: string; read: boolean; at: string };
 type Account = { id: string; username: string; email: string; displayName: string; at: string; primary: boolean };
-type Summary = { totalMessages: number; unreadMessages: number; unreadRegistrations: number; registrations: number; members: number };
+type Summary = { totalMessages: number; unreadMessages: number; unreadRegistrations: number; registrations: number; pendingJoinRequests: number; members: number };
 
 function EyeIcon({ visible }: { visible: boolean }) {
   return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-7 9.5-7 9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7Z" /><circle cx="12" cy="12" r="3" />{visible && <path d="M4 4l16 16" />}</svg>;
@@ -48,7 +48,7 @@ export default function AdminConsole({ view = "overview" }: { view?: View }) {
   const [pendingGalleryDelete, setPendingGalleryDelete] = useState<GalleryItem | null>(null);
   const [editingGallery, setEditingGallery] = useState<Gallery | null>(null);
   const [accounts, setAccounts] = useState<Account[]>([]);
-  const [summary, setSummary] = useState<Summary>({ totalMessages: 0, unreadMessages: 0, unreadRegistrations: 0, registrations: 0, members: 0 });
+  const [summary, setSummary] = useState<Summary>({ totalMessages: 0, unreadMessages: 0, unreadRegistrations: 0, registrations: 0, pendingJoinRequests: 0, members: 0 });
   const [status, setStatus] = useState("Loading administration data…");
   const [busy, setBusy] = useState(false);
   const [profileSaved, setProfileSaved] = useState(false);
@@ -254,6 +254,7 @@ export default function AdminConsole({ view = "overview" }: { view?: View }) {
       <Link href="/admin/messages"><span>Total contact messages</span><strong>{summary.totalMessages}</strong><small>View all messages →</small></Link>
       <Link href="/admin/brm"><span>New BRM registrations</span><strong>{summary.unreadRegistrations}</strong><small>View attendee details →</small></Link>
       <Link href="/admin/brm"><span>All BRM registrations</span><strong>{summary.registrations}</strong><small>Open registration list →</small></Link>
+      <Link href="/admin/join-requests"><span>Pending join requests</span><strong>{summary.pendingJoinRequests}</strong><small>Review applications →</small></Link>
       <Link href="/admin/members"><span>Members listed</span><strong>{summary.members}</strong><small>View member profiles →</small></Link>
     </section>}
 

@@ -19,7 +19,7 @@ Band of Brothers MC Bhutan is the public website and administration system for t
 
 Sign in at `/admin`. Admin pages require an authenticated session.
 
-- **Overview**: counts for unread and total contact messages, unread and total BRM registrations, and member profiles.
+- **Overview**: counts for unread and total contact messages, unread and total BRM registrations, pending join requests, and member profiles.
 - **BRM registrations**: review submitted rider and event details.
 - **Join requests**: review pending applications and accept or reject them. Decided applications are removed from the request list; accepted applicants move to the private club member roster, where admins can delete them and retry a failed welcome email.
 - **Messages**: read contact form messages.

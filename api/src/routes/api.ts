@@ -298,10 +298,10 @@ router.delete("/api/admin/accounts/:id", requirePrimaryAdmin, async (req, res) =
   await saveJson("admins.json", next); res.json({ ok: true });
 });
 router.get("/api/admin/summary", requireAdmin, async (_req, res) => {
-  const [messages, registrations, members] = await Promise.all([
-    readLines("messages.jsonl"), readLines("brm-registrations.jsonl"), readJson<AdminMember[]>("members.json", initialMembers),
+  const [messages, registrations, members, joinRequests] = await Promise.all([
+    readLines("messages.jsonl"), readLines("brm-registrations.jsonl"), readJson<AdminMember[]>("members.json", initialMembers), readJson<JoinRequest[]>("join-requests.json", []),
   ]);
-  res.json({ totalMessages: messages.length, unreadMessages: messages.filter((item) => item.read !== true).length, unreadRegistrations: registrations.filter((item) => item.read !== true).length, registrations: registrations.length, members: members.length });
+  res.json({ totalMessages: messages.length, unreadMessages: messages.filter((item) => item.read !== true).length, unreadRegistrations: registrations.filter((item) => item.read !== true).length, registrations: registrations.length, pendingJoinRequests: joinRequests.filter((item) => item.status === "pending").length, members: members.length });
 });
 router.get("/api/admin/messages", requireAdmin, async (_req, res) => res.json(await readLines("messages.jsonl")));
 router.patch("/api/admin/messages/:id/read", requireAdmin, async (req, res) => {
