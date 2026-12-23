@@ -21,7 +21,7 @@ Sign in at `/admin`. Admin pages require an authenticated session.
 
 - **Overview**: counts for unread and total contact messages, unread and total BRM registrations, and member profiles.
 - **BRM registrations**: review submitted rider and event details.
-- **Join requests**: review applications, accept or reject them, and send or retry acceptance emails. Accepted applicants are added to the private club member roster.
+- **Join requests**: review pending applications and accept or reject them. Decided applications are removed from the request list; accepted applicants move to the private club member roster, where admins can delete them and retry a failed welcome email.
 - **Messages**: read contact form messages.
 - **Members**: manage the leadership profiles shown publicly and review the private roster of accepted club members. Private member emails are removed from the public leadership API response.
 - **Gallery**: add, update, hide, or remove gallery posts and manage categories.

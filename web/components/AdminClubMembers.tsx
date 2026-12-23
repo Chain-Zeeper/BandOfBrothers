@@ -3,19 +3,44 @@
 import { useEffect, useState } from "react";
 
 const api = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
-type ClubMember = { id: string; name: string; email: string; phone: string; motorcycle: string; experience: string; joinedAt: string };
+type ClubMember = { id: string; name: string; email: string; phone: string; motorcycle: string; experience: string; joinedAt: string; welcomeEmailStatus?: "pending" | "sent" | "failed" };
 
 export default function AdminClubMembers() {
   const [members, setMembers] = useState<ClubMember[]>([]);
   const [status, setStatus] = useState("");
-  useEffect(() => {
-    fetch(`${api}/api/admin/club-members`, { credentials: "include" })
-      .then(async (response) => { const result = await response.json().catch(() => []); if (!response.ok) throw new Error(result.error ?? "Could not load club members."); return result as ClubMember[]; })
-      .then(setMembers)
-      .catch((error) => setStatus(error instanceof Error ? error.message : "Could not load club members."));
-  }, []);
+  const [busyId, setBusyId] = useState("");
+  async function load() {
+    try {
+      const response = await fetch(`${api}/api/admin/club-members`, { credentials: "include" });
+      const result = await response.json().catch(() => []);
+      if (!response.ok) throw new Error(result.error ?? "Could not load club members.");
+      setMembers(result as ClubMember[]); setStatus("");
+    } catch (error) { setStatus(error instanceof Error ? error.message : "Could not load club members."); }
+  }
+  useEffect(() => { void load(); }, []);
+  async function remove(member: ClubMember) {
+    if (!window.confirm(`Delete ${member.name} from the club member roster? This cannot be undone.`)) return;
+    setBusyId(member.id); setStatus("");
+    try {
+      const response = await fetch(`${api}/api/admin/club-members/${member.id}`, { method: "DELETE", credentials: "include" });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error ?? "Could not delete this member.");
+      await load(); setStatus(`${member.name} was removed from the club member roster.`);
+    } catch (error) { setStatus(error instanceof Error ? error.message : "Could not delete this member."); }
+    finally { setBusyId(""); }
+  }
+  async function resend(member: ClubMember) {
+    setBusyId(member.id); setStatus("");
+    try {
+      const response = await fetch(`${api}/api/admin/club-members/${member.id}/resend-acceptance`, { method: "POST", credentials: "include" });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error ?? "Could not send the welcome email.");
+      await load(); setStatus(`Welcome email sent to ${member.name}.`);
+    } catch (error) { setStatus(error instanceof Error ? error.message : "Could not send the welcome email."); }
+    finally { setBusyId(""); }
+  }
   return <section className="admin-club-members"><div className="admin-section-heading"><div><p>Approved membership</p><h2>Club members</h2></div><span>{members.length} members</span></div>
     {status && <p className="admin-join-status" role="status">{status}</p>}
-    {!status && !members.length ? <p className="admin-empty">Accepted applicants will appear here.</p> : <div className="admin-club-member-list">{[...members].sort((a, b) => Date.parse(b.joinedAt) - Date.parse(a.joinedAt)).map((member) => <article key={member.id}><div><h3>{member.name}</h3><span>Joined {new Date(member.joinedAt).toLocaleDateString()}</span></div><p>{member.email} · {member.phone}</p><p>{member.motorcycle} · {member.experience}</p></article>)}</div>}
+    {!status && !members.length ? <p className="admin-empty">Accepted applicants will appear here.</p> : <div className="admin-club-member-list">{[...members].sort((a, b) => Date.parse(b.joinedAt) - Date.parse(a.joinedAt)).map((member) => <article key={member.id}><div><h3>{member.name}</h3><span>Joined {new Date(member.joinedAt).toLocaleDateString()}</span></div><p>{member.email} · {member.phone}</p><p>{member.motorcycle} · {member.experience}</p><div className="admin-club-member-actions">{member.welcomeEmailStatus !== "sent" && <><span>Welcome email {member.welcomeEmailStatus === "pending" ? "pending" : "failed"}</span><button type="button" disabled={Boolean(busyId)} onClick={() => void resend(member)}>{busyId === member.id ? "Sending…" : "Retry welcome email"}</button></>}<button type="button" className="admin-remove" disabled={Boolean(busyId)} onClick={() => void remove(member)}>{busyId === member.id ? "Working…" : "Delete member"}</button></div></article>)}</div>}
   </section>;
 }
