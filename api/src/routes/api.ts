@@ -13,8 +13,8 @@ const router = Router();
 let registrationWriteLock: Promise<void> = Promise.resolve();
 let joinRequestWriteLock: Promise<void> = Promise.resolve();
 
-type JoinRequest = { id: string; name: string; email: string; phone: string; motorcycle: string; experience: string; reason: string; status: "pending" | "accepted" | "rejected"; at: string; reviewedAt?: string; memberId?: string; emailStatus?: "pending" | "sent" | "failed" };
-type ClubMember = { id: string; requestId: string; name: string; email: string; phone: string; motorcycle: string; experience: string; reason: string; joinedAt: string; welcomeEmailStatus?: "pending" | "sent" | "failed" };
+type JoinRequest = { id: string; name: string; email: string; phone: string; motorcycle: string; experience: string; bloodGroup: string; reason: string; image?: string; imagePublicId?: string; status: "pending" | "accepted" | "rejected"; at: string; reviewedAt?: string; memberId?: string; emailStatus?: "pending" | "sent" | "failed" };
+type ClubMember = { id: string; requestId: string; name: string; email: string; phone: string; motorcycle: string; experience: string; bloodGroup: string; reason: string; image?: string; imagePublicId?: string; joinedAt: string; welcomeEmailStatus?: "pending" | "sent" | "failed" };
 
 function withJoinRequestLock<T>(task: () => Promise<T>): Promise<T> {
   const operation = joinRequestWriteLock.then(task, task);
@@ -65,9 +65,15 @@ router.post("/api/join-requests", async (req, res) => {
   const input = req.body ?? {};
   const name = clean(input.name, 100); const email = clean(input.email, 200); const phone = clean(input.phone, 30);
   const motorcycle = clean(input.motorcycle, 120); const experience = clean(input.experience, 120); const reason = clean(input.reason, 3000);
+  const bloodGroup = clean(input.bloodGroup, 30); const imageData = input.imageData;
   const phoneKey = (phone ?? "").replace(/\D/g, "");
-  if (!name || !email || !/^\S+@\S+\.\S+$/.test(email) || !phone || phoneKey.length < 7 || phoneKey.length > 15 || !motorcycle || !experience || !reason) {
-    res.status(400).json({ error: "Please complete every field with a valid email address and phone number." }); return;
+  const bloodGroups = ["A+", "A−", "B+", "B−", "AB+", "AB−", "O+", "O−", "Prefer not to say"];
+  if (!name || !email || !/^\S+@\S+\.\S+$/.test(email) || !phone || phoneKey.length < 7 || phoneKey.length > 15 || !motorcycle || !experience || !bloodGroup || !bloodGroups.includes(bloodGroup) || !reason || (imageData !== undefined && typeof imageData !== "string")) {
+    res.status(400).json({ error: "Please complete every field and choose a valid blood group, email address, and phone number." }); return;
+  }
+  if (typeof imageData === "string" && imageData) {
+    const match = imageData.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/);
+    if (!match || Buffer.byteLength(match[2], "base64") > 5 * 1024 * 1024) { res.status(400).json({ error: "Use a PNG, JPG or WebP profile photo up to 5 MB." }); return; }
   }
   await withJoinRequestLock(async () => {
     const [requests, members, profiles] = await Promise.all([
@@ -78,7 +84,12 @@ router.post("/api/join-requests", async (req, res) => {
       || members.some((item) => item.email.toLowerCase() === emailKey || item.phone.replace(/\D/g, "") === phoneKey)
       || profiles.some((item) => item.email?.toLowerCase() === emailKey);
     if (duplicate) { res.status(409).json({ error: "This email address or phone number has already been used for a membership request or member account." }); return; }
-    const request: JoinRequest = { id: randomUUID(), name, email, phone, motorcycle, experience, reason, status: "pending", at: new Date().toISOString() };
+    let image: string | undefined; let imagePublicId: string | undefined;
+    if (typeof imageData === "string" && imageData) {
+      try { const uploaded = await uploadImage(imageData, "band-of-brothers/members"); image = uploaded.url; imagePublicId = uploaded.publicId; }
+      catch (error) { res.status(503).json({ error: error instanceof Error ? error.message : "Profile photo upload failed." }); return; }
+    }
+    const request: JoinRequest = { id: randomUUID(), name, email, phone, motorcycle, experience, bloodGroup, reason, ...(image ? { image, imagePublicId } : {}), status: "pending", at: new Date().toISOString() };
     await saveJson("join-requests.json", [...requests, request]);
     res.status(201).json({ ok: true });
   });
@@ -336,7 +347,7 @@ router.post("/api/admin/join-requests/:id/accept", requireAdmin, async (req, res
     if (!member) {
       const emailKey = application.email.toLowerCase(); const phoneKey = application.phone.replace(/\D/g, "");
       if (members.some((item) => item.email.toLowerCase() === emailKey || item.phone.replace(/\D/g, "") === phoneKey)) return { error: "A member with this email or phone number already exists.", status: 409 } as const;
-      member = { id: randomUUID(), requestId: application.id, name: application.name, email: application.email, phone: application.phone, motorcycle: application.motorcycle, experience: application.experience, reason: application.reason, joinedAt: new Date().toISOString(), welcomeEmailStatus: "pending" };
+      member = { id: randomUUID(), requestId: application.id, name: application.name, email: application.email, phone: application.phone, motorcycle: application.motorcycle, experience: application.experience, bloodGroup: application.bloodGroup ?? "Prefer not to say", reason: application.reason, ...(application.image ? { image: application.image, imagePublicId: application.imagePublicId } : {}), joinedAt: new Date().toISOString(), welcomeEmailStatus: "pending" };
       await saveJson("club-members.json", [...members, member]);
     }
     await saveJson("join-requests.json", requests.filter((item) => item.id !== id));
@@ -360,9 +371,10 @@ router.post("/api/admin/join-requests/:id/reject", requireAdmin, async (req, res
     if (!application) return { error: "Membership request not found.", status: 404 } as const;
     if (application.status !== "pending") return { error: "This membership request has already been reviewed.", status: 409 } as const;
     await saveJson("join-requests.json", requests.filter((item) => item.id !== id));
-    return { ok: true } as const;
+    return { ok: true, imagePublicId: application.imagePublicId } as const;
   });
   if ("error" in result) { res.status(result.status ?? 500).json({ error: result.error }); return; }
+  if (result.imagePublicId) await removeCloudinaryImage(result.imagePublicId).catch(() => undefined);
   res.json({ ok: true });
 });
 router.post("/api/admin/club-members/:id/resend-acceptance", requireAdmin, async (req, res) => {
@@ -384,7 +396,8 @@ router.delete("/api/admin/club-members/:id", requireAdmin, async (req, res) => {
   const id = String(req.params.id); const members = await readJson<ClubMember[]>("club-members.json", []);
   const next = members.filter((item) => item.id !== id);
   if (next.length === members.length) { res.status(404).json({ error: "Club member not found." }); return; }
-  await saveJson("club-members.json", next); res.json({ ok: true });
+  const removed = members.find((item) => item.id === id);
+  await saveJson("club-members.json", next); await removeCloudinaryImage(removed?.imagePublicId).catch(() => undefined); res.json({ ok: true });
 });
 function announcementRecipients(audience: string, registrations: Record<string, unknown>[], members: { name: string; email?: string }[]) {
   const candidates = [

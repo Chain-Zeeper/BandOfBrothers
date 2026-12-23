@@ -12,7 +12,7 @@ Band of Brothers MC Bhutan is the public website and administration system for t
 - **Gallery (`/gallery`)**: photographs grouped by category.
 - **Stories (`/stories`)**: published ride reports, community news, and club posts. Each story has its own page at `/stories/{slug}`.
 - **Register for BRM (`/register`)**: event information, countdown, and registration form. The API rejects submissions using an email address or phone number that is already registered.
-- **Join the club (`/join`)**: membership information and an application form. Email addresses and phone numbers already used by an application or member are rejected.
+- **Join the club (`/join`)**: membership information and an application form with blood group and optional profile photo. Email addresses and phone numbers already used by an application or member are rejected.
 - **Contact**: visitors can send the club a message from the home page.
 
 ### Admin dashboard
