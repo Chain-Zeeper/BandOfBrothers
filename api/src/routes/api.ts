@@ -11,6 +11,26 @@ import {
 const cookieName = "bob_admin";
 const router = Router();
 let registrationWriteLock: Promise<void> = Promise.resolve();
+let joinRequestWriteLock: Promise<void> = Promise.resolve();
+
+type JoinRequest = { id: string; name: string; email: string; phone: string; motorcycle: string; experience: string; reason: string; status: "pending" | "accepted" | "rejected"; at: string; reviewedAt?: string; memberId?: string; emailStatus?: "pending" | "sent" | "failed" };
+type ClubMember = { id: string; requestId: string; name: string; email: string; phone: string; motorcycle: string; experience: string; reason: string; joinedAt: string };
+
+function withJoinRequestLock<T>(task: () => Promise<T>): Promise<T> {
+  const operation = joinRequestWriteLock.then(task, task);
+  joinRequestWriteLock = operation.then(() => undefined, () => undefined);
+  return operation;
+}
+
+async function sendEmail(to: string, subject: string, text: string) {
+  const apiKey = process.env.RESEND_API_KEY; const sender = process.env.EMAIL_FROM;
+  if (!apiKey || !sender) throw new Error("Acceptance email is not configured. Set RESEND_API_KEY and EMAIL_FROM on the API service.");
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST", headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ from: sender, to: [to], subject, text }),
+  });
+  if (!response.ok) throw new Error(`Email provider returned ${response.status}.`);
+}
 
 function withRegistrationLock<T>(task: () => Promise<T>): Promise<T> {
   const operation = registrationWriteLock.then(task, task);
@@ -35,6 +55,29 @@ router.post("/api/contact", async (req, res) => {
   }
   await appendRecord("messages.jsonl", { id: randomUUID(), name: name.trim(), email: email.trim(), message: message.trim(), read: false, at: new Date().toISOString() });
   res.status(201).json({ ok: true });
+});
+
+router.post("/api/join-requests", async (req, res) => {
+  const input = req.body ?? {};
+  const name = clean(input.name, 100); const email = clean(input.email, 200); const phone = clean(input.phone, 30);
+  const motorcycle = clean(input.motorcycle, 120); const experience = clean(input.experience, 120); const reason = clean(input.reason, 3000);
+  const phoneKey = (phone ?? "").replace(/\D/g, "");
+  if (!name || !email || !/^\S+@\S+\.\S+$/.test(email) || !phone || phoneKey.length < 7 || phoneKey.length > 15 || !motorcycle || !experience || !reason) {
+    res.status(400).json({ error: "Please complete every field with a valid email address and phone number." }); return;
+  }
+  await withJoinRequestLock(async () => {
+    const [requests, members, profiles] = await Promise.all([
+      readJson<JoinRequest[]>("join-requests.json", []), readJson<ClubMember[]>("club-members.json", []), readJson<AdminMember[]>("members.json", initialMembers),
+    ]);
+    const emailKey = email.toLowerCase();
+    const duplicate = requests.some((item) => item.email.toLowerCase() === emailKey || item.phone.replace(/\D/g, "") === phoneKey)
+      || members.some((item) => item.email.toLowerCase() === emailKey || item.phone.replace(/\D/g, "") === phoneKey)
+      || profiles.some((item) => item.email?.toLowerCase() === emailKey);
+    if (duplicate) { res.status(409).json({ error: "This email address or phone number has already been used for a membership request or member account." }); return; }
+    const request: JoinRequest = { id: randomUUID(), name, email, phone, motorcycle, experience, reason, status: "pending", at: new Date().toISOString() };
+    await saveJson("join-requests.json", [...requests, request]);
+    res.status(201).json({ ok: true });
+  });
 });
 
 router.post("/api/brm-registration", async (req, res) => {
@@ -259,7 +302,64 @@ router.patch("/api/admin/brm-registrations/:id/read", requireAdmin, async (req, 
   await saveLines("brm-registrations.jsonl", rows.map((item) => item.id === req.params.id ? { ...item, read: true } : item));
   res.json({ ok: true });
 });
-function announcementRecipients(audience: string, registrations: Record<string, unknown>[], members: AdminMember[]) {
+router.get("/api/admin/join-requests", requireAdmin, async (_req, res) => res.json(await readJson<JoinRequest[]>("join-requests.json", [])));
+router.get("/api/admin/club-members", requireAdmin, async (_req, res) => res.json(await readJson<ClubMember[]>("club-members.json", [])));
+router.post("/api/admin/join-requests/:id/accept", requireAdmin, async (req, res) => {
+  const result = await withJoinRequestLock(async () => {
+    const id = String(req.params.id);
+    const [requests, members] = await Promise.all([readJson<JoinRequest[]>("join-requests.json", []), readJson<ClubMember[]>("club-members.json", [])]);
+    const application = requests.find((item) => item.id === id);
+    if (!application) return { error: "Membership request not found.", status: 404 } as const;
+    if (application.status !== "pending") return { error: "This membership request has already been reviewed.", status: 409 } as const;
+    let member = members.find((item) => item.requestId === application.id);
+    if (!member) {
+      const emailKey = application.email.toLowerCase(); const phoneKey = application.phone.replace(/\D/g, "");
+      if (members.some((item) => item.email.toLowerCase() === emailKey || item.phone.replace(/\D/g, "") === phoneKey)) return { error: "A member with this email or phone number already exists.", status: 409 } as const;
+      member = { id: randomUUID(), requestId: application.id, name: application.name, email: application.email, phone: application.phone, motorcycle: application.motorcycle, experience: application.experience, reason: application.reason, joinedAt: new Date().toISOString() };
+      await saveJson("club-members.json", [...members, member]);
+    }
+    const accepted: JoinRequest = { ...application, status: "accepted", reviewedAt: new Date().toISOString(), memberId: member.id, emailStatus: "pending" };
+    await saveJson("join-requests.json", requests.map((item) => item.id === id ? accepted : item));
+    return { application: accepted, member } as const;
+  });
+  if ("error" in result) { res.status(result.status ?? 500).json({ error: result.error }); return; }
+  let emailSent = false;
+  try {
+    await sendEmail(result.application.email, "Welcome to Band of Brothers MC Bhutan", `Hello ${result.application.name},\n\nYour membership request has been accepted. Welcome to Band of Brothers Motorcycle Club Bhutan.\n\nAn administrator will be in touch with the next steps. We look forward to riding together.\n\nBand of Brothers MC Bhutan`);
+    emailSent = true;
+  } catch (error) { console.error("Membership acceptance email failed:", error instanceof Error ? error.message : "Unknown email error"); }
+  const requests = await readJson<JoinRequest[]>("join-requests.json", []);
+  await saveJson("join-requests.json", requests.map((item) => item.id === result.application.id ? { ...item, emailStatus: emailSent ? "sent" : "failed" } : item));
+  res.json({ ok: true, emailSent });
+});
+router.post("/api/admin/join-requests/:id/reject", requireAdmin, async (req, res) => {
+  const result = await withJoinRequestLock(async () => {
+    const id = String(req.params.id); const requests = await readJson<JoinRequest[]>("join-requests.json", []);
+    const application = requests.find((item) => item.id === id);
+    if (!application) return { error: "Membership request not found.", status: 404 } as const;
+    if (application.status !== "pending") return { error: "This membership request has already been reviewed.", status: 409 } as const;
+    await saveJson("join-requests.json", requests.map((item) => item.id === id ? { ...item, status: "rejected", reviewedAt: new Date().toISOString() } : item));
+    return { ok: true } as const;
+  });
+  if ("error" in result) { res.status(result.status ?? 500).json({ error: result.error }); return; }
+  res.json({ ok: true });
+});
+router.post("/api/admin/join-requests/:id/resend-acceptance", requireAdmin, async (req, res) => {
+  const id = String(req.params.id);
+  const requests = await readJson<JoinRequest[]>("join-requests.json", []);
+  const application = requests.find((item) => item.id === id);
+  if (!application) { res.status(404).json({ error: "Membership request not found." }); return; }
+  if (application.status !== "accepted") { res.status(409).json({ error: "Only accepted members can receive an acceptance email." }); return; }
+  try {
+    await sendEmail(application.email, "Welcome to Band of Brothers MC Bhutan", `Hello ${application.name},\n\nYour membership request has been accepted. Welcome to Band of Brothers Motorcycle Club Bhutan.\n\nAn administrator will be in touch with the next steps. We look forward to riding together.\n\nBand of Brothers MC Bhutan`);
+    await saveJson("join-requests.json", requests.map((item) => item.id === id ? { ...item, emailStatus: "sent" } : item));
+    res.json({ ok: true, emailSent: true });
+  } catch (error) {
+    console.error("Membership acceptance email failed:", error instanceof Error ? error.message : "Unknown email error");
+    res.status(503).json({ error: "The member was accepted, but the email could not be sent. Check Resend settings and try again." });
+  }
+});
+function announcementRecipients(audience: string, registrations: Record<string, unknown>[], members: { name: string; email?: string }[]) {
   const candidates = [
     ...(audience === "brm" || audience === "both" ? registrations.map((item) => ({ name: typeof item.name === "string" ? item.name : "Rider", email: item.email })) : []),
     ...(audience === "members" || audience === "both" ? members.map((item) => ({ name: item.name, email: item.email })) : []),
@@ -273,9 +373,10 @@ function announcementRecipients(audience: string, registrations: Record<string, 
   });
 }
 router.get("/api/admin/announcement-recipients", requireAdmin, async (_req, res) => {
-  const [registrations, members] = await Promise.all([
-    readLines("brm-registrations.jsonl"), readJson<AdminMember[]>("members.json", initialMembers),
+  const [registrations, profiles, clubMembers] = await Promise.all([
+    readLines("brm-registrations.jsonl"), readJson<AdminMember[]>("members.json", initialMembers), readJson<ClubMember[]>("club-members.json", []),
   ]);
+  const members = [...profiles, ...clubMembers];
   res.json({ brm: announcementRecipients("brm", registrations, members).length, members: announcementRecipients("members", registrations, members).length, both: announcementRecipients("both", registrations, members).length });
 });
 router.post("/api/admin/announcements", requireAdmin, async (req, res) => {
@@ -283,9 +384,10 @@ router.post("/api/admin/announcements", requireAdmin, async (req, res) => {
   if (!subject || /[\r\n]/.test(subject) || !message || !["brm", "members", "both"].includes(audience)) { res.status(400).json({ error: "Choose recipients and enter a subject and message." }); return; }
   const apiKey = process.env.RESEND_API_KEY; const sender = process.env.EMAIL_FROM;
   if (!apiKey || !sender) { res.status(503).json({ error: "Announcement email is not configured. Set RESEND_API_KEY and EMAIL_FROM on the API service." }); return; }
-  const [registrations, members] = await Promise.all([
-    readLines("brm-registrations.jsonl"), readJson<AdminMember[]>("members.json", initialMembers),
+  const [registrations, profiles, clubMembers] = await Promise.all([
+    readLines("brm-registrations.jsonl"), readJson<AdminMember[]>("members.json", initialMembers), readJson<ClubMember[]>("club-members.json", []),
   ]);
+  const members = [...profiles, ...clubMembers];
   const recipients = announcementRecipients(audience, registrations, members);
   if (!recipients.length) { res.status(400).json({ error: "There are no valid email addresses in the selected group." }); return; }
   let sent = 0; let failed = 0;

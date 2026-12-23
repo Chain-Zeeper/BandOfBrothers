@@ -12,6 +12,7 @@ Band of Brothers MC Bhutan is the public website and administration system for t
 - **Gallery (`/gallery`)**: photographs grouped by category.
 - **Stories (`/stories`)**: published ride reports, community news, and club posts. Each story has its own page at `/stories/{slug}`.
 - **Register for BRM (`/register`)**: event information, countdown, and registration form. The API rejects submissions using an email address or phone number that is already registered.
+- **Join the club (`/join`)**: membership information and an application form. Email addresses and phone numbers already used by an application or member are rejected.
 - **Contact**: visitors can send the club a message from the home page.
 
 ### Admin dashboard
@@ -20,14 +21,15 @@ Sign in at `/admin`. Admin pages require an authenticated session.
 
 - **Overview**: counts for unread and total contact messages, unread and total BRM registrations, and member profiles.
 - **BRM registrations**: review submitted rider and event details.
+- **Join requests**: review applications, accept or reject them, and send or retry acceptance emails. Accepted applicants are added to the private club member roster.
 - **Messages**: read contact form messages.
-- **Members**: manage the leadership/member profiles shown publicly. A private email can be saved for announcements; member emails are removed from the public members API response.
+- **Members**: manage the leadership profiles shown publicly and review the private roster of accepted club members. Private member emails are removed from the public leadership API response.
 - **Gallery**: add, update, hide, or remove gallery posts and manage categories.
 - **Stories**: write, edit, publish, save drafts, and delete posts.
-- **Announcements**: send an individual email to BRM registrants, member profiles with a saved email, or both. Duplicate addresses are sent once. Sending requires the Resend configuration below.
+- **Announcements**: send an individual email to BRM registrants, leadership profiles with a saved email, accepted club members, or both audiences. Duplicate addresses are sent once. Sending requires the Resend configuration below.
 - **Profile and account access**: update admin profiles and passwords; the primary admin can manage additional admin accounts.
 
-The current app has an admin-managed profile list, not a separate full club membership enrollment database. The Members announcement audience consists of profiles that have an email saved in **Admin > Members**.
+Membership applications and accepted club members are stored separately from public leadership profiles. The public application form requires Resend email configuration for acceptance notifications.
 
 ## How it works
 
@@ -156,12 +158,13 @@ Keep the website and API on HTTPS. After deployment, check that sign-in, forms, 
 Public routes include:
 
 - `POST /api/contact`
+- `POST /api/join-requests`
 - `POST /api/brm-registration`
 - `GET /api/public/members`
 - `GET /api/public/gallery` and `GET /api/public/categories`
 - `GET /api/public/stories` and `GET /api/public/stories/:slug`
 
-Admin routes are under `/api/admin` and require the admin session, except login and password reset. They cover the dashboard summary, contact messages, BRM registrations, members, gallery, stories, announcements, account/profile management, and member image uploads.
+Admin routes are under `/api/admin` and require the admin session, except login and password reset. They cover the dashboard summary, contact messages, BRM registrations, join requests and club members, leadership profiles, gallery, stories, announcements, account/profile management, and member image uploads.
 
 ## Project structure
 
