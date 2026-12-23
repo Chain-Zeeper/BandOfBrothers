@@ -132,9 +132,13 @@ The API already sends password recovery emails through Resend. The Announcements
 
 ## Deployment notes
 
-The website and API are separate services and can be deployed from this monorepo. The root `render.yaml` defines both services and a PostgreSQL database for a Render Blueprint deploy. In Render, create a Blueprint from this GitHub repository and provide the prompted admin, Cloudinary and Resend values. The API and web origins are wired automatically between services.
+The frontend can be deployed to Vercel and the API plus PostgreSQL database to Render:
 
-The Blueprint uses free plans for an initial deployment. Render's free web services can sleep when idle, and its free PostgreSQL database expires after 30 days. Upgrade the database before then to retain registrations, messages and admin data. For continuous production use, upgrade the web services too.
+1. In Vercel, import the repository, set the project root directory to `web`, and deploy once. The first deployment can omit `NEXT_PUBLIC_API_URL`; API-backed features will work after the next deployment.
+2. In Render, create a Blueprint from the same repository using the root `render.yaml`. Provide the prompted admin, Cloudinary, Resend, `WEB_ORIGIN`, and `PUBLIC_APP_URL` values. Set both URL values to the Vercel site's exact HTTPS origin.
+3. Add `NEXT_PUBLIC_API_URL` in Vercel with the Render API's HTTPS URL, then redeploy the Vercel project.
+
+The Render Blueprint currently uses the free API and database plans. The API can sleep when idle, and the free PostgreSQL database expires after 30 days. Upgrade the database before then to retain registrations, messages, and admin data. Upgrade the API service for always-on availability.
 
 Set these production values in the hosting provider’s secret/environment settings:
 

@@ -15,15 +15,9 @@ services:
           name: band-of-brothers-db
           property: connectionString
       - key: WEB_ORIGIN
-        fromService:
-          name: band-of-brothers-web
-          type: web
-          envVarKey: RENDER_EXTERNAL_URL
+        sync: false
       - key: PUBLIC_APP_URL
-        fromService:
-          name: band-of-brothers-web
-          type: web
-          envVarKey: RENDER_EXTERNAL_URL
+        sync: false
       - key: ADMIN_USERNAME
         sync: false
       - key: ADMIN_EMAIL
@@ -42,20 +36,6 @@ services:
         sync: false
       - key: EMAIL_FROM
         sync: false
-
-  - type: web
-    name: band-of-brothers-web
-    runtime: node
-    plan: free
-    rootDir: web
-    buildCommand: npm ci && npm run build
-    startCommand: npm start
-    envVars:
-      - key: NEXT_PUBLIC_API_URL
-        fromService:
-          name: band-of-brothers-api
-          type: web
-          envVarKey: RENDER_EXTERNAL_URL
 
 databases:
   - name: band-of-brothers-db
