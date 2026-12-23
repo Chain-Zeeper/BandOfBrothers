@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
-const api = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+const api = "";
 
 export default function ForgotPasswordPage() {
   const [notice, setNotice] = useState("");

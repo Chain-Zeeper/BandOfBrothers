@@ -1,7 +1,7 @@
 "use client";
 import { useState, type FormEvent } from "react";
 
-const api = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+const api = "";
 
 export default function ContactForm() {
   const [status, setStatus] = useState("");

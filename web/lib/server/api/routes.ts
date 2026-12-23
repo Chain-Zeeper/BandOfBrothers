@@ -1,12 +1,12 @@
 import { Router, type NextFunction, type Request, type Response } from "express";
-import { readFile, unlink, writeFile } from "node:fs/promises";
+import { unlink } from "node:fs/promises";
 import { createHash, randomBytes, randomUUID, scryptSync } from "node:crypto";
 import path from "node:path";
 import {
   AdminAccount, AdminGalleryItem, AdminMember, StoryPost, adminId, appendRecord, clean, defaultGalleryCategories,
   equalSecret, initialMembers, readJson, readLines, removeCloudinaryImage, requireAdmin, saveJson, saveLines,
-  consumePasswordReset, savePasswordReset, sessionSecret, signature, uploadImage,
-} from "../models/store.js";
+  consumePasswordReset, getPublishedStories, getPublishedStory, savePasswordReset, sessionSecret, signature, uploadImage,
+} from "./store";
 
 const cookieName = "bob_admin";
 const router = Router();
@@ -33,7 +33,7 @@ function getEmailSender() {
 
 async function sendEmail(to: string, subject: string, text: string, html?: string) {
   const apiKey = process.env.BREVO_API_KEY;
-  if (!apiKey) throw new Error("Brevo email is not configured. Set BREVO_API_KEY on the API service.");
+  if (!apiKey) throw new Error("Brevo email is not configured. Set BREVO_API_KEY in the deployment environment.");
   const sender = getEmailSender();
   const response = await fetch("https://api.brevo.com/v3/smtp/email", {
     method: "POST", headers: { "api-key": apiKey, "Content-Type": "application/json", accept: "application/json" },
@@ -164,7 +164,7 @@ router.post("/api/admin/password-reset/request", async (req, res) => {
   else attempt.count += 1;
 
   const appUrl = process.env.PUBLIC_APP_URL ?? process.env.WEB_ORIGIN ?? "http://localhost:3000";
-  if (!process.env.BREVO_API_KEY || !process.env.EMAIL_FROM) { res.status(503).json({ error: "Password recovery email is not configured yet. Set BREVO_API_KEY and EMAIL_FROM on the API service." }); return; }
+  if (!process.env.BREVO_API_KEY || !process.env.EMAIL_FROM) { res.status(503).json({ error: "Password recovery email is not configured yet. Set BREVO_API_KEY and EMAIL_FROM in the deployment environment." }); return; }
   let baseUrl: URL;
   try {
     baseUrl = new URL(appUrl);
@@ -205,15 +205,6 @@ router.post("/api/admin/password-reset/complete", async (req, res) => {
   if (index < 0) { res.status(400).json({ error: "This reset link is no longer valid. Request a new one." }); return; }
   const admin = admins[index];
   const salt = randomBytes(16).toString("hex");
-  if (admin.primary) {
-    let envText: string;
-    try { envText = await readFile(".env", "utf8"); }
-    catch { res.status(500).json({ error: "The primary password cannot be reset until api/.env is available." }); return; }
-    if (/^ADMIN_PASSWORD\s*=/m.test(envText)) envText = envText.replace(/^ADMIN_PASSWORD\s*=.*$/m, () => `ADMIN_PASSWORD=${password}`);
-    else envText = `${envText.trimEnd()}\nADMIN_PASSWORD=${password}\n`;
-    await writeFile(".env", envText, "utf8");
-    process.env.ADMIN_PASSWORD = password;
-  }
   admins[index] = { ...admin, salt, passwordHash: scryptSync(password, salt, 64).toString("hex") };
   await saveJson("admins.json", admins);
   res.json({ ok: true, message: "Password changed. You can now sign in with your new password." });
@@ -258,15 +249,6 @@ router.put("/api/admin/me/password", requireAdmin, async (req, res) => {
   if (!currentMatches) { res.status(400).json({ error: "Current password is incorrect." }); return; }
   if (newPassword !== confirmPassword) { res.status(400).json({ error: "The new passwords do not match." }); return; }
   const salt = randomBytes(16).toString("hex");
-  if (account.primary) {
-    let envText: string;
-    try { envText = await readFile(".env", "utf8"); }
-    catch { res.status(500).json({ error: "Primary password changes need api/.env to be available to the API." }); return; }
-    if (/^ADMIN_PASSWORD\s*=/m.test(envText)) envText = envText.replace(/^ADMIN_PASSWORD\s*=.*$/m, `ADMIN_PASSWORD=${newPassword}`);
-    else envText = `${envText.trimEnd()}\nADMIN_PASSWORD=${newPassword}\n`;
-    await writeFile(".env", envText, "utf8");
-    process.env.ADMIN_PASSWORD = newPassword;
-  }
   admins[index] = { ...account, salt, passwordHash: scryptSync(newPassword, salt, 64).toString("hex") };
   await saveJson("admins.json", admins);
   res.json({ ok: true });
@@ -431,7 +413,7 @@ router.get("/api/admin/announcement-recipients", requireAdmin, async (_req, res)
 router.post("/api/admin/announcements", requireAdmin, async (req, res) => {
   const subject = clean(req.body?.subject, 160); const message = clean(req.body?.message, 10000); const audience = req.body?.audience;
   if (!subject || /[\r\n]/.test(subject) || !message || !["brm", "members", "both"].includes(audience)) { res.status(400).json({ error: "Choose recipients and enter a subject and message." }); return; }
-  if (!process.env.BREVO_API_KEY || !process.env.EMAIL_FROM) { res.status(503).json({ error: "Announcement email is not configured. Set BREVO_API_KEY and EMAIL_FROM on the API service." }); return; }
+  if (!process.env.BREVO_API_KEY || !process.env.EMAIL_FROM) { res.status(503).json({ error: "Announcement email is not configured. Set BREVO_API_KEY and EMAIL_FROM in the deployment environment." }); return; }
   const [registrations, profiles, clubMembers] = await Promise.all([
     readLines("brm-registrations.jsonl"), readJson<AdminMember[]>("members.json", initialMembers), readJson<ClubMember[]>("club-members.json", []),
   ]);
@@ -514,13 +496,9 @@ function storyInput(body: any) {
   };
 }
 router.get("/api/admin/stories", requireAdmin, async (_req, res) => res.json(await readJson<StoryPost[]>("stories.json", [])));
-router.get("/api/public/stories", async (_req, res) => {
-  const stories = await readJson<StoryPost[]>("stories.json", []);
-  res.json(stories.filter((item) => item.status === "published").sort((a, b) => Date.parse(b.publishedAt ?? b.updatedAt) - Date.parse(a.publishedAt ?? a.updatedAt)));
-});
+router.get("/api/public/stories", async (_req, res) => res.json(await getPublishedStories()));
 router.get("/api/public/stories/:slug", async (req, res) => {
-  const stories = await readJson<StoryPost[]>("stories.json", []);
-  const story = stories.find((item) => item.slug === req.params.slug && item.status === "published");
+  const story = await getPublishedStory(req.params.slug);
   if (!story) { res.status(404).json({ error: "Story not found." }); return; }
   res.json(story);
 });

@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { StoryPost } from "@/types/story";
 
-const api = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+const api = "";
 async function request<T>(route: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${api}${route}`, { ...init, credentials: "include", headers: { ...(init?.body ? { "Content-Type": "application/json" } : {}), ...init?.headers } });
   const result = await response.json().catch(() => ({}));

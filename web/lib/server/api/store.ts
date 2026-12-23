@@ -27,7 +27,8 @@ let database: Pool | null = null;
 export let sessionSecret = "";
 export function configureModels() {
   sessionSecret = process.env.ADMIN_SESSION_SECRET ?? "";
-  database = process.env.DATABASE_URL ? new Pool({ connectionString: process.env.DATABASE_URL, max: 10 }) : null;
+  const connectionString = process.env.DATABASE_URL?.replace(/([?&]sslmode=)(prefer|require|verify-ca)(?=&|$)/i, "$1verify-full");
+  database = connectionString ? new Pool({ connectionString, max: 10 }) : null;
   cloudinary.config({ cloud_name: process.env.CLOUDINARY_CLOUD_NAME, api_key: process.env.CLOUDINARY_API_KEY, api_secret: process.env.CLOUDINARY_API_SECRET, secure: true });
 }
 
@@ -103,7 +104,7 @@ export async function consumePasswordReset(tokenHash: string): Promise<string | 
   return token?.adminId ?? null;
 }
 export async function uploadImage(imageData: string, folder: string) {
-  if (!process.env.CLOUDINARY_CLOUD_NAME || !process.env.CLOUDINARY_API_KEY || !process.env.CLOUDINARY_API_SECRET) throw new Error("Cloudinary is not configured. Add its cloud name, API key and API secret to api/.env.");
+  if (!process.env.CLOUDINARY_CLOUD_NAME || !process.env.CLOUDINARY_API_KEY || !process.env.CLOUDINARY_API_SECRET) throw new Error("Cloudinary is not configured. Add its cloud name, API key and API secret to web/.env.local or the deployment environment.");
   const result = await cloudinary.uploader.upload(imageData, { folder, resource_type: "image" });
   return { url: result.secure_url, publicId: result.public_id };
 }
@@ -137,11 +138,25 @@ export const clean = (value: unknown, max: number, required = true): string | nu
 
 export async function syncPrimaryAdminFromEnv() {
   const username = process.env.ADMIN_USERNAME ?? process.env.ADMIN_EMAIL ?? ""; const email = process.env.ADMIN_EMAIL ?? ""; const password = process.env.ADMIN_PASSWORD ?? "";
-  if (!username || !password) { console.warn("Admin primary account is not configured. Set ADMIN_USERNAME or ADMIN_EMAIL and ADMIN_PASSWORD in api/.env."); return; }
-  const admins = await readJson<AdminAccount[]>("admins.json", []); const primary = admins.find((item) => item.primary) ?? admins[0];
+  if (!username || !password) { console.warn("Admin primary account is not configured. Set ADMIN_USERNAME or ADMIN_EMAIL and ADMIN_PASSWORD in web/.env.local or the deployment environment."); return; }
+  const admins = await readJson<AdminAccount[]>("admins.json", []); const existingPrimary = admins.find((item) => item.primary);
+  if (existingPrimary) return;
+  const primary = admins[0];
   const salt = primary?.salt ?? randomBytes(16).toString("hex");
   const updated: AdminAccount = { id: primary?.id ?? randomUUID(), username, email, displayName: primary?.displayName ?? username, salt, passwordHash: scryptSync(password, salt, 64).toString("hex"), at: primary?.at ?? new Date().toISOString(), primary: true };
   const next: AdminAccount[] = admins.filter((item) => item.id !== primary?.id).map((item) => ({ ...item, primary: false })); next.unshift(updated);
   const unchanged = primary?.username === updated.username && primary.email === updated.email && primary.passwordHash === updated.passwordHash && primary.primary === true;
   if (!unchanged) await saveJson("admins.json", next);
+}
+
+export async function getPublishedStories(): Promise<StoryPost[]> {
+  const stories = await readJson<StoryPost[]>("stories.json", []);
+  return stories
+    .filter((item) => item.status === "published")
+    .sort((a, b) => Date.parse(b.publishedAt ?? b.updatedAt) - Date.parse(a.publishedAt ?? a.updatedAt));
+}
+
+export async function getPublishedStory(slug: string): Promise<StoryPost | null> {
+  const stories = await readJson<StoryPost[]>("stories.json", []);
+  return stories.find((item) => item.slug === slug && item.status === "published") ?? null;
 }

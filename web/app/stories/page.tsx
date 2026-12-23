@@ -1,10 +1,11 @@
 import Link from "next/link";
+import { ensureApiInitialized } from "@/lib/server/api/runtime";
+import { getPublishedStories } from "@/lib/server/api/store";
 import type { StoryPost } from "@/types/story";
 
 export const dynamic = "force-dynamic";
-const api = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 async function getStories(): Promise<StoryPost[]> {
-  try { const response = await fetch(`${api}/api/public/stories`, { cache: "no-store" }); return response.ok ? response.json() : []; }
+  try { await ensureApiInitialized(); return await getPublishedStories(); }
   catch { return []; }
 }
 export default async function StoriesPage() {

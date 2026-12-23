@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ensureApiInitialized } from "@/lib/server/api/runtime";
+import { getPublishedStory } from "@/lib/server/api/store";
 import type { StoryPost } from "@/types/story";
 
 export const dynamic = "force-dynamic";
-const api = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 export default async function StoryPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   let story: StoryPost | null = null;
-  try { const response = await fetch(`${api}/api/public/stories/${encodeURIComponent(slug)}`, { cache: "no-store" }); if (response.ok) story = await response.json(); }
+  try { await ensureApiInitialized(); story = await getPublishedStory(slug); }
   catch { story = null; }
   if (!story) notFound();
   const date = story.publishedAt ? new Date(story.publishedAt).toLocaleDateString("en", { year: "numeric", month: "long", day: "numeric" }) : "";

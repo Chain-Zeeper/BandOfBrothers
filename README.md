@@ -33,23 +33,22 @@ Membership applications and accepted club members are stored separately from pub
 
 ## How it works
 
-The repository contains two separate Node.js applications:
+The repository contains one deployable Next.js application. Its API runs as Next.js Node.js route handlers on the same origin as the website:
 
 ```text
-web/  Next.js 15 website and admin interface
-api/  Express 5 API, admin authentication, and data access
+web/  Next.js 15 website, API routes, admin interface, and server-side data access
 ```
 
-The browser uses the Express API for form submissions and admin actions. The Next.js server also requests public story data when rendering the Stories and homepage sections. The API allows credentialed requests from the origin configured in `WEB_ORIGIN`.
+The browser uses same-origin `/api/...` routes for form submissions and admin actions. Server-rendered story pages read from the same data layer directly. Admin session cookies are issued by the website origin.
 
 The API can store records in either local files or PostgreSQL:
 
-- Without `DATABASE_URL`, data is kept under `api/data` for local development.
+- Without `DATABASE_URL`, data is kept under `web/data` for local development. Vercel deployments must configure PostgreSQL because serverless local files are not persistent.
 - With `DATABASE_URL`, the API creates a `bob_store` table and stores collections there. It also creates a table for password reset tokens.
-- At startup, the API imports local `api/data` collections into an empty database when those files exist. That is useful for local migration, but a production deployment will not automatically have ignored local data files. Export and migrate existing records deliberately before launch.
+- At startup, the app imports matching local `web/data` collections into an empty database when those files exist. A production deployment does not include ignored local data files, so move existing records to the production database before launch.
 - Uploaded images are stored in Cloudinary. The database stores their URLs and Cloudinary public IDs so admins can replace or remove uploads.
 
-Admin login uses a signed, HTTP-only cookie. The primary admin credentials are read from the API environment at startup. Additional admin passwords are stored as salted hashes. Password recovery, announcements, and membership emails use the Brevo transactional email API.
+Admin login uses a signed, HTTP-only cookie. The primary account is seeded from environment settings on first setup; account passwords are then stored as salted hashes in PostgreSQL. Password recovery, announcements, and membership emails use the Brevo transactional email API.
 
 ## Requirements
 
@@ -59,30 +58,24 @@ Admin login uses a signed, HTTP-only cookie. The primary admin credentials are r
 
 ## Run locally
 
-Install and start each app in a separate terminal from the repository root.
-
-### API
+Install and start the Next.js app from the repository root:
 
 ```powershell
-cd api
+cd web
 npm install
 npm run dev
 ```
 
-The API listens on port `4000` by default.
-
-Create `api/.env` for the API settings. Do not commit this file or share its secret values.
+Create `web/.env.local` for local settings. Do not commit this file or share its secret values.
 
 ```dotenv
-PORT=4000
-WEB_ORIGIN=http://localhost:3000
 ADMIN_USERNAME=your-admin-username
 ADMIN_EMAIL=your-admin-email@example.com
 ADMIN_PASSWORD=replace-with-a-unique-password
 ADMIN_SESSION_SECRET=replace-with-a-long-random-secret
 
-# Optional: when omitted, local JSON files are used.
-DATABASE_URL=postgresql://username:password@host:5432/database
+# Optional locally; omit to use local JSON files. Required in production.
+# DATABASE_URL=postgresql://username:password@host:5432/database
 
 # Needed for image uploads.
 CLOUDINARY_CLOUD_NAME=your-cloud-name
@@ -93,40 +86,20 @@ CLOUDINARY_API_SECRET=your-api-secret
 BREVO_API_KEY=your-brevo-api-key
 EMAIL_FROM=Band of Brothers <admin@your-verified-domain.com>
 PUBLIC_APP_URL=http://localhost:3000
+NEXT_PUBLIC_SITE_URL=http://localhost:3000
 ```
 
-Use the database connection string supplied by your PostgreSQL provider. The API reads `api/.env` when it starts; restart it after changing values. `EMAIL_FROM` must use a sender address configured in Brevo. Keep Cloudinary and Brevo secrets on the API only.
-
-### Website
-
-In a second terminal:
-
-```powershell
-cd web
-npm install
-npm run dev
-```
-
-The website runs at `http://localhost:3000`. Create `web/.env.local` with the API URL:
-
-```dotenv
-NEXT_PUBLIC_API_URL=http://localhost:4000
-```
-
-Restart the website after changing this value.
+Use the database connection string supplied by your PostgreSQL provider. Restart Next.js after changing values. `EMAIL_FROM` must use a sender address configured in Brevo. Keep Cloudinary and Brevo secrets server-side in `web/.env.local` and Vercel environment settings.
 
 ## Useful commands
 
-Run these from the relevant `api` or `web` directory:
+Run these from `web/`:
 
 | Application | Command | Purpose |
 | --- | --- | --- |
-| API | `npm run dev` | Start the API with file watching |
-| API | `npm run build` | Compile TypeScript to `api/dist` |
-| API | `npm start` | Start the compiled API |
-| Website | `npm run dev` | Start the Next.js development server |
-| Website | `npm run build` | Create a production build |
-| Website | `npm start` | Start the production website server |
+| Next.js app | `npm run dev` | Start the website and API locally |
+| Next.js app | `npm run build` | Create a production build |
+| Next.js app | `npm run start` | Start the production website and API |
 
 ## Email configuration
 
@@ -134,25 +107,14 @@ The API sends password recovery emails, announcements, and membership emails thr
 
 ## Deployment notes
 
-The frontend can be deployed to Vercel and the API plus PostgreSQL database to Render:
+Deploy the single Next.js app to Vercel:
 
-1. In Vercel, import the repository, set the project root directory to `web`, and deploy once. The first deployment can omit `NEXT_PUBLIC_API_URL`; API-backed features will work after the next deployment.
-2. In Render, create a Blueprint from the same repository using the root `render.yaml`. Provide the prompted admin, Cloudinary, Brevo, `WEB_ORIGIN`, and `PUBLIC_APP_URL` values. Set both URL values to the Vercel site's exact HTTPS origin.
-3. Add `NEXT_PUBLIC_API_URL` in Vercel with the Render API's HTTPS URL, then redeploy the Vercel project.
+1. Import the GitHub repository in Vercel and set the project root directory to `web`.
+2. Set `DATABASE_URL`, `ADMIN_USERNAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_SESSION_SECRET`, `PUBLIC_APP_URL`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `BREVO_API_KEY`, and `EMAIL_FROM` in Vercel's environment settings. Set `PUBLIC_APP_URL` to the production website URL so password reset links point to the live site.
+3. Optionally set `NEXT_PUBLIC_SITE_URL` to the production HTTPS website URL. Vercel's deployment URL is used when this is omitted.
+4. Deploy. Website pages and `/api/...` endpoints are part of the same Vercel project. PostgreSQL remains a separate managed database.
 
-The Render Blueprint currently uses the free API and database plans. The API can sleep when idle, and the free PostgreSQL database expires after 30 days. Upgrade the database before then to retain registrations, messages, and admin data. Upgrade the API service for always-on availability.
-
-Set these production values in the hosting provider’s secret/environment settings:
-
-- Website: `NEXT_PUBLIC_API_URL` set to the deployed API origin. This public value is included in the built website.
-- API: `WEB_ORIGIN` set to the exact deployed website origin.
-- API: `DATABASE_URL`, `ADMIN_USERNAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and a long random `ADMIN_SESSION_SECRET`.
-- API: Cloudinary variables for image uploads.
-- API: `BREVO_API_KEY`, `EMAIL_FROM`, and `PUBLIC_APP_URL` for email delivery and reset links.
-- API: set `NODE_ENV=production` so the admin cookie is marked secure.
-
-Keep the website and API on HTTPS. After deployment, check that sign-in, forms, image uploads, email delivery, and database persistence work from the public URLs. Back up and migrate any existing local records before switching traffic; local development data is not automatically transferred to a new host.
-
+Set `DATABASE_URL` to your PostgreSQL connection string and use the provider's SSL/pooled connection settings recommended for serverless apps. Do not rely on local JSON files for production data. Migrate existing local records into PostgreSQL before switching traffic. After deployment, check sign-in, forms, image uploads, email delivery, and database persistence.
 ## Main API routes
 
 Public routes include:
@@ -169,14 +131,10 @@ Admin routes are under `/api/admin` and require the admin session, except login 
 ## Project structure
 
 ```text
-api/
-  src/index.ts             API startup, CORS, JSON parsing, and configuration
-  src/routes/api.ts        Public and admin HTTP endpoints
-  src/models/store.ts      Data types, storage, database setup, and admin helpers
-  data/                    Local data files (ignored by Git)
 web/
-  app/                     Public pages and admin route pages
+  app/                     Public/admin pages and same-origin API route entry point
   components/              Navigation, forms, gallery, stories, and admin UI
+  lib/server/api/          API endpoint implementation and data access
   public/                  Static images and other public assets
-  data/                    Static website content such as gallery items
+  data/                    Static content and ignored local JSON records
 ```

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-const api = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+const api = "";
 type ClubMember = { id: string; name: string; email: string; phone: string; motorcycle: string; experience: string; bloodGroup?: string; image?: string; joinedAt: string; welcomeEmailStatus?: "pending" | "sent" | "failed" };
 
 export default function AdminClubMembers() {

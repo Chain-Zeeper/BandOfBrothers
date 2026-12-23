@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 
-const api = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+const api = "";
 type Audience = "brm" | "members" | "both";
 type RecipientCounts = Record<Audience, number>;
 type PendingAnnouncement = { audience: Audience; subject: string; message: string; recipientCount: number; form: HTMLFormElement };

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-const api = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+const api = "";
 type JoinRequest = { id: string; name: string; email: string; phone: string; motorcycle: string; experience: string; bloodGroup: string; reason: string; image?: string; status: "pending"; at: string };
 
 async function request<T>(route: string, init?: RequestInit): Promise<T> {

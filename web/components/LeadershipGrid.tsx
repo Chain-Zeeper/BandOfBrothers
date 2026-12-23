@@ -11,7 +11,7 @@ export default function LeadershipGrid({ leaders }: { leaders: Leader[] }) {
   const [currentLeaders, setCurrentLeaders] = useState<LeaderRecord[]>(leaders.map(([role, name, description]) => ({ role, name, description })));
 
   useEffect(() => {
-    const api = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+    const api = "";
     fetch(`${api}/api/public/members`).then((response) => response.ok ? response.json() : []).then((rows) => {
       if (Array.isArray(rows) && rows.length) setCurrentLeaders(rows.map((row: LeaderRecord) => ({ role: row.role, name: row.name, description: row.description, image: row.image })));
     }).catch(() => undefined);

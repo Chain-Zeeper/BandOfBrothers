@@ -17,14 +17,14 @@ export default function GalleryBrowser({ items, extraItems = [], loadPublicUploa
   const [remoteHiddenIds, setRemoteHiddenIds] = useState<string[]>([]);
   const [remoteOverrides, setRemoteOverrides] = useState<GalleryItem[]>([]);
   useEffect(() => {
-    const api = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+    const api = "";
     fetch(`${api}/api/public/categories`).then((response) => response.ok ? response.json() : []).then((rows) => {
       if (Array.isArray(rows)) setCategoryOptions(["All", ...new Set([...defaultCategories.slice(1), ...rows.filter((row): row is string => typeof row === "string")])]);
     }).catch(() => undefined);
   }, []);
   useEffect(() => {
     if (!loadPublicUploads) return;
-    const api = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+    const api = "";
     fetch(`${api}/api/public/gallery`).then((response) => response.ok ? response.json() : { items: [], hiddenIds: [] }).then((result) => {
       if (Array.isArray(result.items)) setUploadedItems(result.items.map((row: { id: string; title: string; description: string; category: GalleryCategory; image: string; ratio: string }) => ({ ...row, imageLabel: row.title })));
       if (Array.isArray(result.hiddenIds)) setRemoteHiddenIds(result.hiddenIds);

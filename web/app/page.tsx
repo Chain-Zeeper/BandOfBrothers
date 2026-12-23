@@ -6,6 +6,8 @@ import ImagePlaceholder from "@/components/ImagePlaceholder";
 import StoryTimeline from "@/components/StoryTimeline";
 import LatestStories from "@/components/LatestStories";
 
+export const dynamic = "force-dynamic";
+
 const story: [string, string, string][] = [
   ["2016 - Druk Odyssey", "Our story began with Druk Odyssey, the first organized group ride, initiated by Leksol, Bhutan's Royal Enfield dealer. Until then, motorcycles were simply a way to get around. That ride awakened the true spirit of brotherhood and the joy of riding together.", "/druk-odyssey-ride.jpeg"],
   ["Panbang Ride", "Our first ride was followed by a trip to Panbang in eastern Bhutan with over 20 fellow riders.", "/panbang-ride.jpeg"],
