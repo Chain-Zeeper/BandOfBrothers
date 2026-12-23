@@ -22,16 +22,26 @@ function withJoinRequestLock<T>(task: () => Promise<T>): Promise<T> {
   return operation;
 }
 
-async function sendEmail(to: string, subject: string, text: string) {
-  const apiKey = process.env.RESEND_API_KEY; const sender = process.env.EMAIL_FROM;
-  if (!apiKey || !sender) throw new Error("Acceptance email is not configured. Set RESEND_API_KEY and EMAIL_FROM on the API service.");
-  const response = await fetch("https://api.resend.com/emails", {
-    method: "POST", headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: sender, to: [to], subject, text }),
+function getEmailSender() {
+  const configured = process.env.EMAIL_FROM?.trim() ?? "";
+  const formatted = configured.match(/^(.*?)\s*<([^<>]+)>$/);
+  const email = formatted ? formatted[2].trim() : configured;
+  const name = formatted?.[1].trim() || "Band of Brothers MC Bhutan";
+  if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error("Set EMAIL_FROM to a valid Brevo sender email, for example Band of Brothers <admin@your-verified-domain.com>.");
+  return { email, name };
+}
+
+async function sendEmail(to: string, subject: string, text: string, html?: string) {
+  const apiKey = process.env.BREVO_API_KEY;
+  if (!apiKey) throw new Error("Brevo email is not configured. Set BREVO_API_KEY on the API service.");
+  const sender = getEmailSender();
+  const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+    method: "POST", headers: { "api-key": apiKey, "Content-Type": "application/json", accept: "application/json" },
+    body: JSON.stringify({ sender, to: [{ email: to }], subject, textContent: text, ...(html ? { htmlContent: html } : {}) }),
   });
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
-    const detail = typeof body.message === "string" ? body.message : typeof body.error === "string" ? body.error : `Email provider returned ${response.status}.`;
+    const detail = typeof body.message === "string" ? body.message : typeof body.error === "string" ? body.error : `Brevo returned ${response.status}.`;
     throw new Error(detail);
   }
 }
@@ -153,10 +163,8 @@ router.post("/api/admin/password-reset/request", async (req, res) => {
   if (!attempt || now - attempt.startedAt >= 15 * 60 * 1000) resetAttempts.set(ip, { count: 1, startedAt: now });
   else attempt.count += 1;
 
-  const apiKey = process.env.RESEND_API_KEY;
-  const sender = process.env.EMAIL_FROM;
   const appUrl = process.env.PUBLIC_APP_URL ?? process.env.WEB_ORIGIN ?? "http://localhost:3000";
-  if (!apiKey || !sender) { res.status(503).json({ error: "Password recovery email is not configured yet." }); return; }
+  if (!process.env.BREVO_API_KEY || !process.env.EMAIL_FROM) { res.status(503).json({ error: "Password recovery email is not configured yet. Set BREVO_API_KEY and EMAIL_FROM on the API service." }); return; }
   let baseUrl: URL;
   try {
     baseUrl = new URL(appUrl);
@@ -173,18 +181,7 @@ router.post("/api/admin/password-reset/request", async (req, res) => {
     await savePasswordReset(tokenHash, admin.id, new Date(now + 30 * 60 * 1000));
     const resetUrl = new URL(`/admin/reset-password?token=${token}`, baseUrl).toString();
     try {
-      const sent = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          from: sender,
-          to: [admin.email],
-          subject: "Reset your Band of Brothers admin password",
-          text: `A password reset was requested for your Club Administration account. This link expires in 30 minutes and can only be used once:\n\n${resetUrl}\n\nIf you did not request this, you can ignore this email.`,
-          html: `<p>A password reset was requested for your Club Administration account.</p><p><a href="${resetUrl}">Reset your password</a></p><p>This link expires in 30 minutes and can only be used once. If you did not request this, you can ignore this email.</p>`,
-        }),
-      });
-      if (!sent.ok) throw new Error(`Resend returned ${sent.status}`);
+      await sendEmail(admin.email, "Reset your Band of Brothers admin password", `A password reset was requested for your Club Administration account. This link expires in 30 minutes and can only be used once:\n\n${resetUrl}\n\nIf you did not request this, you can ignore this email.`, `<p>A password reset was requested for your Club Administration account.</p><p><a href="${resetUrl}">Reset your password</a></p><p>This link expires in 30 minutes and can only be used once. If you did not request this, you can ignore this email.</p>`);
     } catch (error) {
       await consumePasswordReset(tokenHash);
       console.error("Password reset email could not be sent:", error instanceof Error ? error.message : "Unknown email error");
@@ -434,8 +431,7 @@ router.get("/api/admin/announcement-recipients", requireAdmin, async (_req, res)
 router.post("/api/admin/announcements", requireAdmin, async (req, res) => {
   const subject = clean(req.body?.subject, 160); const message = clean(req.body?.message, 10000); const audience = req.body?.audience;
   if (!subject || /[\r\n]/.test(subject) || !message || !["brm", "members", "both"].includes(audience)) { res.status(400).json({ error: "Choose recipients and enter a subject and message." }); return; }
-  const apiKey = process.env.RESEND_API_KEY; const sender = process.env.EMAIL_FROM;
-  if (!apiKey || !sender) { res.status(503).json({ error: "Announcement email is not configured. Set RESEND_API_KEY and EMAIL_FROM on the API service." }); return; }
+  if (!process.env.BREVO_API_KEY || !process.env.EMAIL_FROM) { res.status(503).json({ error: "Announcement email is not configured. Set BREVO_API_KEY and EMAIL_FROM on the API service." }); return; }
   const [registrations, profiles, clubMembers] = await Promise.all([
     readLines("brm-registrations.jsonl"), readJson<AdminMember[]>("members.json", initialMembers), readJson<ClubMember[]>("club-members.json", []),
   ]);
@@ -447,11 +443,7 @@ router.post("/api/admin/announcements", requireAdmin, async (req, res) => {
     const batch = recipients.slice(start, start + 5);
     const results = await Promise.all(batch.map(async (recipient) => {
       try {
-        const response = await fetch("https://api.resend.com/emails", {
-          method: "POST", headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-          body: JSON.stringify({ from: sender, to: [recipient.email], subject, text: `Hello ${recipient.name},\n\n${message}\n\nBand of Brothers MC Bhutan` }),
-        });
-        if (!response.ok) throw new Error(`Resend returned ${response.status}`);
+        await sendEmail(recipient.email, subject, `Hello ${recipient.name},\n\n${message}\n\nBand of Brothers MC Bhutan`);
         return true;
       } catch (error) {
         console.error("Announcement email delivery failed:", error instanceof Error ? error.message : "Unknown email error");

@@ -26,10 +26,10 @@ Sign in at `/admin`. Admin pages require an authenticated session.
 - **Members**: manage the leadership profiles shown publicly and review the private roster of accepted club members. Private member emails are removed from the public leadership API response.
 - **Gallery**: add, update, hide, or remove gallery posts and manage categories.
 - **Stories**: write, edit, publish, save drafts, and delete posts.
-- **Announcements**: send an individual email to BRM registrants, leadership profiles with a saved email, accepted club members, or both audiences. Duplicate addresses are sent once. Sending requires the Resend configuration below.
+- **Announcements**: send an individual email to BRM registrants, leadership profiles with a saved email, accepted club members, or both audiences. Duplicate addresses are sent once. Sending requires the Brevo configuration below.
 - **Profile and account access**: update admin profiles and passwords; the primary admin can manage additional admin accounts.
 
-Membership applications and accepted club members are stored separately from public leadership profiles. The public application form requires Resend email configuration for acceptance notifications.
+Membership applications and accepted club members are stored separately from public leadership profiles. The public application form requires Brevo email configuration for acceptance notifications.
 
 ## How it works
 
@@ -49,13 +49,13 @@ The API can store records in either local files or PostgreSQL:
 - At startup, the API imports local `api/data` collections into an empty database when those files exist. That is useful for local migration, but a production deployment will not automatically have ignored local data files. Export and migrate existing records deliberately before launch.
 - Uploaded images are stored in Cloudinary. The database stores their URLs and Cloudinary public IDs so admins can replace or remove uploads.
 
-Admin login uses a signed, HTTP-only cookie. The primary admin credentials are read from the API environment at startup. Additional admin passwords are stored as salted hashes. Password recovery and announcements use the Resend email API.
+Admin login uses a signed, HTTP-only cookie. The primary admin credentials are read from the API environment at startup. Additional admin passwords are stored as salted hashes. Password recovery, announcements, and membership emails use the Brevo transactional email API.
 
 ## Requirements
 
 - Node.js 20 or later (Node.js 22 LTS is a good choice)
 - npm
-- Optional for local development: PostgreSQL, Cloudinary, and Resend accounts
+- Optional for local development: PostgreSQL, Cloudinary, and Brevo accounts
 
 ## Run locally
 
@@ -89,13 +89,13 @@ CLOUDINARY_CLOUD_NAME=your-cloud-name
 CLOUDINARY_API_KEY=your-api-key
 CLOUDINARY_API_SECRET=your-api-secret
 
-# Needed for password recovery and Announcements.
-RESEND_API_KEY=your-resend-api-key
+# Needed for password recovery, Announcements, and membership emails.
+BREVO_API_KEY=your-brevo-api-key
 EMAIL_FROM=Band of Brothers <admin@your-verified-domain.com>
 PUBLIC_APP_URL=http://localhost:3000
 ```
 
-Use the database connection string supplied by your PostgreSQL provider. The API reads `api/.env` when it starts; restart it after changing values. `EMAIL_FROM` must be an address/domain authorized by your email provider. Keep Cloudinary and Resend secrets on the API only.
+Use the database connection string supplied by your PostgreSQL provider. The API reads `api/.env` when it starts; restart it after changing values. `EMAIL_FROM` must use a sender address configured in Brevo. Keep Cloudinary and Brevo secrets on the API only.
 
 ### Website
 
@@ -130,14 +130,14 @@ Run these from the relevant `api` or `web` directory:
 
 ## Email configuration
 
-The API already sends password recovery emails through Resend. The Announcements feature uses the same `RESEND_API_KEY` and `EMAIL_FROM` values. If either is missing, the API returns a configuration error instead of sending. Add and verify the sender with Resend before using either email feature in production.
+The API sends password recovery emails, announcements, and membership emails through [Brevo's transactional email API](https://developers.brevo.com/docs/send-a-transactional-email). Configure `BREVO_API_KEY` and an authorized sender in `EMAIL_FROM`. If either is missing, the API returns a configuration error instead of sending. Authenticate the sender domain in Brevo before using email features in production.
 
 ## Deployment notes
 
 The frontend can be deployed to Vercel and the API plus PostgreSQL database to Render:
 
 1. In Vercel, import the repository, set the project root directory to `web`, and deploy once. The first deployment can omit `NEXT_PUBLIC_API_URL`; API-backed features will work after the next deployment.
-2. In Render, create a Blueprint from the same repository using the root `render.yaml`. Provide the prompted admin, Cloudinary, Resend, `WEB_ORIGIN`, and `PUBLIC_APP_URL` values. Set both URL values to the Vercel site's exact HTTPS origin.
+2. In Render, create a Blueprint from the same repository using the root `render.yaml`. Provide the prompted admin, Cloudinary, Brevo, `WEB_ORIGIN`, and `PUBLIC_APP_URL` values. Set both URL values to the Vercel site's exact HTTPS origin.
 3. Add `NEXT_PUBLIC_API_URL` in Vercel with the Render API's HTTPS URL, then redeploy the Vercel project.
 
 The Render Blueprint currently uses the free API and database plans. The API can sleep when idle, and the free PostgreSQL database expires after 30 days. Upgrade the database before then to retain registrations, messages, and admin data. Upgrade the API service for always-on availability.
@@ -148,7 +148,7 @@ Set these production values in the hosting provider’s secret/environment setti
 - API: `WEB_ORIGIN` set to the exact deployed website origin.
 - API: `DATABASE_URL`, `ADMIN_USERNAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and a long random `ADMIN_SESSION_SECRET`.
 - API: Cloudinary variables for image uploads.
-- API: `RESEND_API_KEY`, `EMAIL_FROM`, and `PUBLIC_APP_URL` for email delivery and reset links.
+- API: `BREVO_API_KEY`, `EMAIL_FROM`, and `PUBLIC_APP_URL` for email delivery and reset links.
 - API: set `NODE_ENV=production` so the admin cookie is marked secure.
 
 Keep the website and API on HTTPS. After deployment, check that sign-in, forms, image uploads, email delivery, and database persistence work from the public URLs. Back up and migrate any existing local records before switching traffic; local development data is not automatically transferred to a new host.
