@@ -9,12 +9,13 @@ const defaultCategories = ["All", "Club", "Rides", "Community", "BRM"];
 const pageSize = 9;
 const Arrow = () => <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className="size-3.5"><path d="M4 12 12 4M5 4h7v7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 
-export default function GalleryBrowser({ items, extraItems = [], loadPublicUploads = true, hiddenIds = [], onDelete }: { items: GalleryItem[]; extraItems?: GalleryItem[]; loadPublicUploads?: boolean; hiddenIds?: string[]; onDelete?: (item: GalleryItem) => void }) {
+export default function GalleryBrowser({ items, extraItems = [], loadPublicUploads = true, hiddenIds = [], overrides = [], onDelete, onEdit }: { items: GalleryItem[]; extraItems?: GalleryItem[]; loadPublicUploads?: boolean; hiddenIds?: string[]; overrides?: GalleryItem[]; onDelete?: (item: GalleryItem) => void; onEdit?: (item: GalleryItem) => void }) {
   const [category, setCategory] = useState("All");
   const [categoryOptions, setCategoryOptions] = useState(defaultCategories);
   const [page, setPage] = useState(0);
   const [uploadedItems, setUploadedItems] = useState<GalleryItem[]>([]);
   const [remoteHiddenIds, setRemoteHiddenIds] = useState<string[]>([]);
+  const [remoteOverrides, setRemoteOverrides] = useState<GalleryItem[]>([]);
   useEffect(() => {
     const api = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
     fetch(`${api}/api/public/categories`).then((response) => response.ok ? response.json() : []).then((rows) => {
@@ -27,10 +28,11 @@ export default function GalleryBrowser({ items, extraItems = [], loadPublicUploa
     fetch(`${api}/api/public/gallery`).then((response) => response.ok ? response.json() : { items: [], hiddenIds: [] }).then((result) => {
       if (Array.isArray(result.items)) setUploadedItems(result.items.map((row: { id: string; title: string; description: string; category: GalleryCategory; image: string; ratio: string }) => ({ ...row, imageLabel: row.title })));
       if (Array.isArray(result.hiddenIds)) setRemoteHiddenIds(result.hiddenIds);
+      if (Array.isArray(result.overrides)) setRemoteOverrides(result.overrides.map((row: GalleryItem) => ({ ...row, imageLabel: row.title })));
     }).catch(() => undefined);
   }, [loadPublicUploads]);
   const hidden = useMemo(() => new Set([...hiddenIds, ...remoteHiddenIds]), [hiddenIds, remoteHiddenIds]);
-  const allItems = useMemo(() => [...items, ...extraItems, ...uploadedItems].filter((item) => !item.id || !hidden.has(item.id)), [items, extraItems, uploadedItems, hidden]);
+  const allItems = useMemo(() => { const edits = new Map<string, GalleryItem>(); [...remoteOverrides, ...overrides].forEach((item) => { if (item.id) edits.set(item.id, item); }); return [...items.map((item) => edits.get(item.id ?? "") ?? item), ...extraItems, ...uploadedItems].filter((item) => !item.id || !hidden.has(item.id)); }, [items, extraItems, uploadedItems, hidden, overrides, remoteOverrides]);
   const filtered = useMemo(() => category === "All" ? allItems : allItems.filter((item) => item.category === category), [category, allItems]);
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   const visible = filtered.slice(page * pageSize, (page + 1) * pageSize);
@@ -48,11 +50,12 @@ export default function GalleryBrowser({ items, extraItems = [], loadPublicUploa
       <div className="gallery-masonry" aria-live="polite">
         {visible.map((item, index) => (
           <article key={`${item.title}-${index}`} className="gallery-card" data-reveal>
-            {onDelete && item.id ? <button type="button" className="gallery-card__admin-picture" aria-label={`Remove ${item.title} from the gallery`} onClick={() => onDelete(item)}>{item.image ? <img src={item.image} alt={item.imageLabel} className="gallery-card__image gallery-card__photo" style={{ aspectRatio: item.ratio }} /> : <ImagePlaceholder label={item.imageLabel} className="gallery-card__image" style={{ aspectRatio: item.ratio }} />}<span>Remove post</span></button> : item.image ? <img src={item.image} alt={item.imageLabel} className="gallery-card__image gallery-card__photo" style={{ aspectRatio: item.ratio }} /> : <ImagePlaceholder label={item.imageLabel} className="gallery-card__image" style={{ aspectRatio: item.ratio }} />}
+            {item.image ? <img src={item.image} alt={item.imageLabel} className="gallery-card__image gallery-card__photo" style={{ aspectRatio: item.ratio }} /> : <ImagePlaceholder label={item.imageLabel} className="gallery-card__image" style={{ aspectRatio: item.ratio }} />}
             <div className="gallery-card__copy">
               <span className="gallery-card__category">{item.category}</span>
               <h2>{item.title} <Arrow /></h2>
               <p>{item.description}</p>
+              {onEdit && item.id && <div className="gallery-card__admin-actions"><button type="button" onClick={() => onEdit(item)}>Update post</button>{onDelete && <button type="button" onClick={() => onDelete(item)}>Remove post</button>}</div>}
             </div>
           </article>
         ))}

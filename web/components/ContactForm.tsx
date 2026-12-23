@@ -25,7 +25,7 @@ export default function ContactForm() {
   }
   const field = "mt-2 w-full border-b border-white/40 bg-transparent py-2 focus:border-bone outline-none";
   return (
-    <form onSubmit={send} className="grid gap-5 text-sm sm:grid-cols-2">
+    <form onSubmit={send} className="contact-form grid gap-7 text-sm sm:grid-cols-2">
       <h3 className="font-display text-3xl uppercase sm:col-span-2">Send us a message.</h3>
       <label>Full name<input name="name" required maxLength={100} className={field} /></label>
       <label>Email<input name="email" type="email" required maxLength={200} className={field} /></label>

@@ -1,16 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import ImagePlaceholder from "@/components/ImagePlaceholder";
+import Image from "next/image";
 import ActiveLink from "@/components/ActiveLink";
 import { usePathname } from "next/navigation";
 
-const nav = [["Home","/"],["About us","/about"],["Charity & community","/charity"],["Gallery","/gallery"],["Contact","/#contact"]];
+const nav = [["Home","/"],["About us","/about"],["Charity & community","/charity"],["Gallery","/gallery"],["Stories","/stories"],["Contact","/#contact"]];
 
 function Brand() {
   return (
     <Link href="/" className="flex items-center gap-3">
-      <ImagePlaceholder label="Logo" className="size-14 shrink-0 rounded-full" />
+      <Image src="/bob-crest.png" alt="Band of Brothers Motorcycle Club Bhutan crest" width={596} height={597} className="size-14 shrink-0 object-contain" />
       <span className="font-display text-xl uppercase leading-tight">Band of Brothers
         <span className="block font-sans text-[9px] font-bold tracking-[.2em] text-stone">Motorcycle Club · Bhutan</span>
       </span>

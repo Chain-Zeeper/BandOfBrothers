@@ -1,5 +1,5 @@
+import Image from "next/image";
 import Countdown from "@/components/Countdown";
-import ImagePlaceholder from "@/components/ImagePlaceholder";
 import BRMRegistrationForm from "@/components/BRMRegistrationForm";
 
 const days = [
@@ -17,19 +17,22 @@ const faq = [
 export default function RegisterPage() {
   return <main className="brm-page">
     <section className="brm-wrap brm-hero">
-      <p className="brm-eyebrow">The first chapter · 21–23 February 2027</p>
-      <h1 className="brm-title">1st Bhutan Riders Meet.</h1>
-      <p className="brm-lead">Three days of riding, friendship and new beginnings. Panbang, Bhutan — a new destination, one riding community.</p>
+      <div className="brm-intro">
+        <p className="brm-eyebrow">The first chapter · 21–23 February 2027</p>
+        <h1 className="brm-title">1st Bhutan Riders Meet.</h1>
+        <p className="brm-lead">Three days of riding, friendship and new beginnings. Panbang, Bhutan — a new destination, one riding community.</p>
+      </div>
       <div className="brm-feature">
-        <ImagePlaceholder className="brm-feature__image" label="Panbang venue image" />
+        <Image src="/panbang-venue.webp" alt="Panbang venue and surrounding hills" width={1672} height={1117} className="brm-feature__image object-cover" />
         <div className="brm-feature__copy">
-          <p className="brm-feature__mark">Bhutan Riders Meet</p>
+          <Image src="/bhutan-riders-meet-logo.png" alt="Bhutan Riders Meet: Ride, Explore, Connect" width={1536} height={1024} className="brm-feature__logo" />
           <h2>Panbang.<br />Where we come together.</h2>
           <p className="brm-date">21–23 February 2027 · Bhutan</p>
           <p className="brm-note">This first edition is open to Bhutanese riders only.</p>
           <div className="brm-countdown"><Countdown /></div>
         </div>
       </div>
+      <div className="brm-details">
       <h2 className="brm-heading brm-meet-heading">One meet. New roads, every edition.</h2>
       <p className="brm-paragraph">Hosted by Band of Brothers Motorcycle Club, the first Bhutan Riders Meet brings Bhutan’s motorcycle clubs and independent riders together in Panbang, Zhemgang, in celebration of the Birth Anniversary of His Majesty The Druk Gyalpo. Each edition will be held at a new location in Bhutan.</p>
       <p className="brm-disclaimer">The event plans below are drawn from our proposal to the Zhemgang Dzongkhag Administration. The programme, venue arrangements and activities remain subject to approval and final confirmation.</p>
@@ -38,6 +41,7 @@ export default function RegisterPage() {
         ["02 · Community", "Build friendship", "Friendship, respect and safe, responsible riding across clubs and Dzongkhags."],
         ["03 · Give back", "Support Panbang", "Plans include free stalls for local vendors, a collective donation to a local institution and any event surplus going to charity."],
       ].map(([tag, title, text]) => <article className="brm-card" key={tag}><span>{tag}</span><h3>{title}</h3><p>{text}</p></article>)}</div>
+          </div>
     </section>
 
     <section className="brm-wrap brm-two-col brm-context">

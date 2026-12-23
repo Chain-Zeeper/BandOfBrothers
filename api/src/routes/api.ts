@@ -1,15 +1,32 @@
-import { Router } from "express";
+import { Router, type NextFunction, type Request, type Response } from "express";
 import { readFile, unlink, writeFile } from "node:fs/promises";
 import { createHash, randomBytes, randomUUID, scryptSync } from "node:crypto";
 import path from "node:path";
 import {
-  AdminAccount, AdminGalleryItem, AdminMember, adminId, appendRecord, clean, defaultGalleryCategories,
+  AdminAccount, AdminGalleryItem, AdminMember, StoryPost, adminId, appendRecord, clean, defaultGalleryCategories,
   equalSecret, initialMembers, readJson, readLines, removeCloudinaryImage, requireAdmin, saveJson, saveLines,
   consumePasswordReset, savePasswordReset, sessionSecret, signature, uploadImage,
 } from "../models/store.js";
 
 const cookieName = "bob_admin";
 const router = Router();
+let registrationWriteLock: Promise<void> = Promise.resolve();
+
+function withRegistrationLock<T>(task: () => Promise<T>): Promise<T> {
+  const operation = registrationWriteLock.then(task, task);
+  registrationWriteLock = operation.then(() => undefined, () => undefined);
+  return operation;
+}
+
+async function requirePrimaryAdmin(req: Request, res: Response, next: NextFunction) {
+  const id = adminId(req);
+  if (!id) { res.status(401).json({ error: "Please sign in as an administrator." }); return; }
+  const admins = await readJson<AdminAccount[]>("admins.json", []);
+  const current = admins.find((item) => item.id === id);
+  if (!current) { res.status(401).json({ error: "Please sign in as an administrator." }); return; }
+  if (!current.primary) { res.status(403).json({ error: "Only the primary administrator can manage account access." }); return; }
+  next();
+}
 
 router.post("/api/contact", async (req, res) => {
   const { name, email, message } = req.body ?? {};
@@ -33,8 +50,21 @@ router.post("/api/brm-registration", async (req, res) => {
     && /^\d{11}$/.test(fields.cidNumber ?? "") && (fields.phone ?? "").replace(/\D/g, "").length >= 7
     && ["Yes", "No"].includes(fields.pillion ?? "") && input.bhutaneseRider === "yes" && input.safetyAgreement === "yes" && input.ownRisk === "yes";
   if (!valid) { res.status(400).json({ error: "Please check your details and confirm all three event requirements." }); return; }
-  await appendRecord("brm-registrations.jsonl", { id: randomUUID(), ...fields, read: false, at: new Date().toISOString() });
-  res.status(201).json({ ok: true });
+  await withRegistrationLock(async () => {
+    const registrations = await readLines("brm-registrations.jsonl");
+    const emailKey = (fields.email ?? "").trim().toLowerCase();
+    const phoneKey = (fields.phone ?? "").replace(/\D/g, "");
+    const alreadyRegistered = registrations.some((item) =>
+      (typeof item.email === "string" && item.email.trim().toLowerCase() === emailKey)
+      || (typeof item.phone === "string" && item.phone.replace(/\D/g, "") === phoneKey),
+    );
+    if (alreadyRegistered) {
+      res.status(409).json({ error: "This email address or phone number is already registered for the Bhutan Riders Meet." });
+      return;
+    }
+    await appendRecord("brm-registrations.jsonl", { id: randomUUID(), ...fields, read: false, at: new Date().toISOString() });
+    res.status(201).json({ ok: true });
+  });
 });
 
 router.post("/api/admin/login", async (req, res) => {
@@ -186,11 +216,11 @@ router.put("/api/admin/me/password", requireAdmin, async (req, res) => {
   await saveJson("admins.json", admins);
   res.json({ ok: true });
 });
-router.get("/api/admin/accounts", requireAdmin, async (_req, res) => {
+router.get("/api/admin/accounts", requirePrimaryAdmin, async (_req, res) => {
   const admins = await readJson<AdminAccount[]>("admins.json", []);
   res.json(admins.map(({ id, username, email, displayName, at, primary }) => ({ id, username, email, displayName: displayName ?? username, at, primary: Boolean(primary) })));
 });
-router.post("/api/admin/accounts", requireAdmin, async (req, res) => {
+router.post("/api/admin/accounts", requirePrimaryAdmin, async (req, res) => {
   const username = clean(req.body?.username, 80); const email = clean(req.body?.email, 200); const password = clean(req.body?.password, 200);
   if (!username || !email || !/^\S+@\S+\.\S+$/.test(email) || !password || password.length < 10) { res.status(400).json({ error: "Enter a username, valid email and password with at least 10 characters." }); return; }
   const admins = await readJson<AdminAccount[]>("admins.json", []);
@@ -199,7 +229,7 @@ router.post("/api/admin/accounts", requireAdmin, async (req, res) => {
   const item: AdminAccount = { id: randomUUID(), username, email, displayName: username, salt, passwordHash: scryptSync(password, salt, 64).toString("hex"), at: new Date().toISOString() };
   admins.push(item); await saveJson("admins.json", admins); res.status(201).json({ id: item.id, username: item.username, email: item.email, displayName: item.displayName, at: item.at });
 });
-router.delete("/api/admin/accounts/:id", requireAdmin, async (req, res) => {
+router.delete("/api/admin/accounts/:id", requirePrimaryAdmin, async (req, res) => {
   const admins = await readJson<AdminAccount[]>("admins.json", []);
   const target = admins.find((item) => item.id === req.params.id);
   if (target?.primary) { res.status(400).json({ error: "The primary administrator account cannot be removed." }); return; }
@@ -210,8 +240,10 @@ router.delete("/api/admin/accounts/:id", requireAdmin, async (req, res) => {
   await saveJson("admins.json", next); res.json({ ok: true });
 });
 router.get("/api/admin/summary", requireAdmin, async (_req, res) => {
-  const [messages, registrations] = await Promise.all([readLines("messages.jsonl"), readLines("brm-registrations.jsonl")]);
-  res.json({ unreadMessages: messages.filter((item) => item.read !== true).length, unreadRegistrations: registrations.filter((item) => item.read !== true).length, registrations: registrations.length });
+  const [messages, registrations, members] = await Promise.all([
+    readLines("messages.jsonl"), readLines("brm-registrations.jsonl"), readJson<AdminMember[]>("members.json", initialMembers),
+  ]);
+  res.json({ totalMessages: messages.length, unreadMessages: messages.filter((item) => item.read !== true).length, unreadRegistrations: registrations.filter((item) => item.read !== true).length, registrations: registrations.length, members: members.length });
 });
 router.get("/api/admin/messages", requireAdmin, async (_req, res) => res.json(await readLines("messages.jsonl")));
 router.patch("/api/admin/messages/:id/read", requireAdmin, async (req, res) => {
@@ -227,32 +259,84 @@ router.patch("/api/admin/brm-registrations/:id/read", requireAdmin, async (req, 
   await saveLines("brm-registrations.jsonl", rows.map((item) => item.id === req.params.id ? { ...item, read: true } : item));
   res.json({ ok: true });
 });
+function announcementRecipients(audience: string, registrations: Record<string, unknown>[], members: AdminMember[]) {
+  const candidates = [
+    ...(audience === "brm" || audience === "both" ? registrations.map((item) => ({ name: typeof item.name === "string" ? item.name : "Rider", email: item.email })) : []),
+    ...(audience === "members" || audience === "both" ? members.map((item) => ({ name: item.name, email: item.email })) : []),
+  ];
+  const seen = new Set<string>();
+  return candidates.flatMap((item) => {
+    if (typeof item.email !== "string") return [];
+    const email = item.email.trim(); const key = email.toLowerCase();
+    if (!/^\S+@\S+\.\S+$/.test(email) || seen.has(key)) return [];
+    seen.add(key); return [{ name: item.name, email }];
+  });
+}
+router.get("/api/admin/announcement-recipients", requireAdmin, async (_req, res) => {
+  const [registrations, members] = await Promise.all([
+    readLines("brm-registrations.jsonl"), readJson<AdminMember[]>("members.json", initialMembers),
+  ]);
+  res.json({ brm: announcementRecipients("brm", registrations, members).length, members: announcementRecipients("members", registrations, members).length, both: announcementRecipients("both", registrations, members).length });
+});
+router.post("/api/admin/announcements", requireAdmin, async (req, res) => {
+  const subject = clean(req.body?.subject, 160); const message = clean(req.body?.message, 10000); const audience = req.body?.audience;
+  if (!subject || /[\r\n]/.test(subject) || !message || !["brm", "members", "both"].includes(audience)) { res.status(400).json({ error: "Choose recipients and enter a subject and message." }); return; }
+  const apiKey = process.env.RESEND_API_KEY; const sender = process.env.EMAIL_FROM;
+  if (!apiKey || !sender) { res.status(503).json({ error: "Announcement email is not configured. Set RESEND_API_KEY and EMAIL_FROM on the API service." }); return; }
+  const [registrations, members] = await Promise.all([
+    readLines("brm-registrations.jsonl"), readJson<AdminMember[]>("members.json", initialMembers),
+  ]);
+  const recipients = announcementRecipients(audience, registrations, members);
+  if (!recipients.length) { res.status(400).json({ error: "There are no valid email addresses in the selected group." }); return; }
+  let sent = 0; let failed = 0;
+  for (let start = 0; start < recipients.length; start += 5) {
+    const batch = recipients.slice(start, start + 5);
+    const results = await Promise.all(batch.map(async (recipient) => {
+      try {
+        const response = await fetch("https://api.resend.com/emails", {
+          method: "POST", headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ from: sender, to: [recipient.email], subject, text: `Hello ${recipient.name},\n\n${message}\n\nBand of Brothers MC Bhutan` }),
+        });
+        if (!response.ok) throw new Error(`Resend returned ${response.status}`);
+        return true;
+      } catch (error) {
+        console.error("Announcement email delivery failed:", error instanceof Error ? error.message : "Unknown email error");
+        return false;
+      }
+    }));
+    sent += results.filter(Boolean).length; failed += results.length - results.filter(Boolean).length;
+  }
+  res.json({ sent, failed, recipientCount: recipients.length });
+});
 router.get("/api/admin/members", requireAdmin, async (_req, res) => res.json(await readJson<AdminMember[]>("members.json", initialMembers)));
-router.get("/api/public/members", async (_req, res) => res.json(await readJson<AdminMember[]>("members.json", initialMembers)));
+router.get("/api/public/members", async (_req, res) => {
+  const members = await readJson<AdminMember[]>("members.json", initialMembers);
+  res.json(members.map(({ email: _privateEmail, ...member }) => member));
+});
 router.put("/api/admin/members", requireAdmin, async (req, res) => {
   if (!Array.isArray(req.body?.members) || req.body.members.length > 300) { res.status(400).json({ error: "Invalid member list." }); return; }
   const members: AdminMember[] = [];
   for (const item of req.body.members) {
-    const role = clean(item.role, 100); const name = clean(item.name, 100); const description = clean(item.description, 1000); const image = clean(item.image, 1000, false); const imagePublicId = clean(item.imagePublicId, 300, false);
-    if (!role || !name || !description || image === null || imagePublicId === null) { res.status(400).json({ error: "Each member needs a role, name and description." }); return; }
-    members.push({ id: typeof item.id === "string" ? item.id : randomUUID(), role, name, description, ...(image ? { image } : {}), ...(imagePublicId ? { imagePublicId } : {}) });
+    const role = clean(item.role, 100); const name = clean(item.name, 100); const description = clean(item.description, 1000); const email = clean(item.email, 200, false); const image = clean(item.image, 1000, false); const imagePublicId = clean(item.imagePublicId, 300, false);
+    if (!role || !name || !description || email === null || (email && !/^\S+@\S+\.\S+$/.test(email)) || image === null || imagePublicId === null) { res.status(400).json({ error: "Each member needs a role, name and description, with a valid email if provided." }); return; }
+    members.push({ id: typeof item.id === "string" ? item.id : randomUUID(), role, name, description, ...(email ? { email } : {}), ...(image ? { image } : {}), ...(imagePublicId ? { imagePublicId } : {}) });
   }
   await saveJson("members.json", members); res.json(members);
 });
 router.post("/api/admin/members", requireAdmin, async (req, res) => {
-  const role = clean(req.body?.role, 100); const name = clean(req.body?.name, 100); const description = clean(req.body?.description, 1000); const image = clean(req.body?.image, 1000, false); const imagePublicId = clean(req.body?.imagePublicId, 300, false);
-  if (!role || !name || !description || image === null || imagePublicId === null) { res.status(400).json({ error: "Each member needs a role, name and description." }); return; }
+  const role = clean(req.body?.role, 100); const name = clean(req.body?.name, 100); const description = clean(req.body?.description, 1000); const email = clean(req.body?.email, 200, false); const image = clean(req.body?.image, 1000, false); const imagePublicId = clean(req.body?.imagePublicId, 300, false);
+  if (!role || !name || !description || email === null || (email && !/^\S+@\S+\.\S+$/.test(email)) || image === null || imagePublicId === null) { res.status(400).json({ error: "Each member needs a role, name and description, with a valid email if provided." }); return; }
   const members = await readJson<AdminMember[]>("members.json", initialMembers);
-  const member: AdminMember = { id: randomUUID(), role, name, description, ...(image ? { image } : {}), ...(imagePublicId ? { imagePublicId } : {}) };
+  const member: AdminMember = { id: randomUUID(), role, name, description, ...(email ? { email } : {}), ...(image ? { image } : {}), ...(imagePublicId ? { imagePublicId } : {}) };
   members.push(member); await saveJson("members.json", members); res.status(201).json(member);
 });
 router.put("/api/admin/members/:id", requireAdmin, async (req, res) => {
-  const role = clean(req.body?.role, 100); const name = clean(req.body?.name, 100); const description = clean(req.body?.description, 1000); const image = clean(req.body?.image, 1000, false); const imagePublicId = clean(req.body?.imagePublicId, 300, false);
-  if (!role || !name || !description || image === null) { res.status(400).json({ error: "Each member needs a role, name and description." }); return; }
+  const role = clean(req.body?.role, 100); const name = clean(req.body?.name, 100); const description = clean(req.body?.description, 1000); const email = clean(req.body?.email, 200, false); const image = clean(req.body?.image, 1000, false); const imagePublicId = clean(req.body?.imagePublicId, 300, false);
+  if (!role || !name || !description || email === null || (email && !/^\S+@\S+\.\S+$/.test(email)) || image === null) { res.status(400).json({ error: "Each member needs a role, name and description, with a valid email if provided." }); return; }
   const members = await readJson<AdminMember[]>("members.json", initialMembers); const index = members.findIndex((item) => item.id === req.params.id);
   if (index < 0) { res.status(404).json({ error: "Member not found." }); return; }
   const oldPublicId = members[index].imagePublicId;
-  members[index] = { id: members[index].id, role, name, description, ...(image ? { image } : {}), ...(imagePublicId ? { imagePublicId } : {}) };
+  members[index] = { id: members[index].id, role, name, description, ...(email ? { email } : {}), ...(image ? { image } : {}), ...(imagePublicId ? { imagePublicId } : {}) };
   await saveJson("members.json", members); res.json(members[index]);
   if (oldPublicId && oldPublicId !== imagePublicId) await removeCloudinaryImage(oldPublicId).catch(() => undefined);
 });
@@ -271,8 +355,70 @@ router.post("/api/admin/member-image", requireAdmin, async (req, res) => {
     res.status(201).json({ image: uploaded.url, imagePublicId: uploaded.publicId });
   } catch (error) { res.status(503).json({ error: error instanceof Error ? error.message : "Cloudinary image upload failed." }); }
 });
-router.get("/api/admin/gallery", requireAdmin, async (_req, res) => res.json({ items: await readJson<AdminGalleryItem[]>("gallery.json", []), hiddenIds: await readJson<string[]>("hidden-gallery.json", []) }));
-router.get("/api/public/gallery", async (_req, res) => res.json({ items: await readJson<AdminGalleryItem[]>("gallery.json", []), hiddenIds: await readJson<string[]>("hidden-gallery.json", []) }));
+function storySlug(value: unknown, fallbackTitle: string) {
+  const raw = typeof value === "string" && value.trim() ? value : fallbackTitle;
+  return raw.toLowerCase().trim().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 100);
+}
+function storyInput(body: any) {
+  return {
+    title: clean(body?.title, 160), excerpt: clean(body?.excerpt, 360), body: clean(body?.body, 30000),
+    category: clean(body?.category, 40), location: clean(body?.location, 120, false) ?? "",
+    author: clean(body?.author, 100) ?? "Band of Brothers MC", coverAlt: clean(body?.coverAlt, 200),
+    slug: storySlug(body?.slug, String(body?.title ?? "")), status: body?.status === "published" ? "published" as const : "draft" as const,
+  };
+}
+router.get("/api/admin/stories", requireAdmin, async (_req, res) => res.json(await readJson<StoryPost[]>("stories.json", [])));
+router.get("/api/public/stories", async (_req, res) => {
+  const stories = await readJson<StoryPost[]>("stories.json", []);
+  res.json(stories.filter((item) => item.status === "published").sort((a, b) => Date.parse(b.publishedAt ?? b.updatedAt) - Date.parse(a.publishedAt ?? a.updatedAt)));
+});
+router.get("/api/public/stories/:slug", async (req, res) => {
+  const stories = await readJson<StoryPost[]>("stories.json", []);
+  const story = stories.find((item) => item.slug === req.params.slug && item.status === "published");
+  if (!story) { res.status(404).json({ error: "Story not found." }); return; }
+  res.json(story);
+});
+router.post("/api/admin/stories", requireAdmin, async (req, res) => {
+  const input = storyInput(req.body); const imageData = req.body?.imageData;
+  if (!input.title || !input.slug || !input.excerpt || !input.body || !input.category || !input.coverAlt || typeof imageData !== "string") { res.status(400).json({ error: "Add a title, URL slug, excerpt, story, category, image description and cover photo." }); return; }
+  const stories = await readJson<StoryPost[]>("stories.json", []);
+  if (stories.some((item) => item.slug === input.slug)) { res.status(409).json({ error: "That story URL is already in use." }); return; }
+  const match = imageData.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/);
+  if (!match || Buffer.byteLength(match[2], "base64") > 5 * 1024 * 1024) { res.status(400).json({ error: "Use a PNG, JPG or WebP cover photo up to 5 MB." }); return; }
+  try {
+    const uploaded = await uploadImage(imageData, "band-of-brothers/stories"); const now = new Date().toISOString();
+    const item: StoryPost = { ...input, id: randomUUID(), coverImage: uploaded.url, coverImagePublicId: uploaded.publicId, createdAt: now, updatedAt: now, ...(input.status === "published" ? { publishedAt: now } : {}) };
+    stories.push(item); await saveJson("stories.json", stories); res.status(201).json(item);
+  } catch (error) { res.status(503).json({ error: error instanceof Error ? error.message : "Story cover upload failed." }); }
+});
+router.put("/api/admin/stories/:id", requireAdmin, async (req, res) => {
+  const input = storyInput(req.body); const imageData = req.body?.imageData;
+  if (!input.title || !input.slug || !input.excerpt || !input.body || !input.category || !input.coverAlt) { res.status(400).json({ error: "Add a title, URL slug, excerpt, story, category and image description." }); return; }
+  const stories = await readJson<StoryPost[]>("stories.json", []); const index = stories.findIndex((item) => item.id === req.params.id);
+  if (index < 0) { res.status(404).json({ error: "Story not found." }); return; }
+  if (stories.some((item) => item.id !== req.params.id && item.slug === input.slug)) { res.status(409).json({ error: "That story URL is already in use." }); return; }
+  let uploaded: { url: string; publicId: string } | undefined;
+  if (typeof imageData === "string" && imageData) {
+    const match = imageData.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/);
+    if (!match || Buffer.byteLength(match[2], "base64") > 5 * 1024 * 1024) { res.status(400).json({ error: "Use a PNG, JPG or WebP cover photo up to 5 MB." }); return; }
+    try { uploaded = await uploadImage(imageData, "band-of-brothers/stories"); }
+    catch (error) { res.status(503).json({ error: error instanceof Error ? error.message : "Story cover upload failed." }); return; }
+  }
+  const current = stories[index]; const now = new Date().toISOString();
+  const updated: StoryPost = { ...current, ...input, ...(uploaded ? { coverImage: uploaded.url, coverImagePublicId: uploaded.publicId } : {}), updatedAt: now, ...(input.status === "published" ? { publishedAt: current.publishedAt ?? now } : {}) };
+  stories[index] = updated; await saveJson("stories.json", stories);
+  if (uploaded && current.coverImagePublicId) await removeCloudinaryImage(current.coverImagePublicId).catch(() => undefined);
+  res.json(updated);
+});
+router.delete("/api/admin/stories/:id", requireAdmin, async (req, res) => {
+  const stories = await readJson<StoryPost[]>("stories.json", []); const removed = stories.find((item) => item.id === req.params.id);
+  if (!removed) { res.status(404).json({ error: "Story not found." }); return; }
+  await saveJson("stories.json", stories.filter((item) => item.id !== req.params.id));
+  if (removed.coverImagePublicId) await removeCloudinaryImage(removed.coverImagePublicId).catch(() => undefined);
+  res.json({ ok: true });
+});
+router.get("/api/admin/gallery", requireAdmin, async (_req, res) => res.json({ items: await readJson<AdminGalleryItem[]>("gallery.json", []), overrides: await readJson<AdminGalleryItem[]>("gallery-overrides.json", []), hiddenIds: await readJson<string[]>("hidden-gallery.json", []) }));
+router.get("/api/public/gallery", async (_req, res) => res.json({ items: await readJson<AdminGalleryItem[]>("gallery.json", []), overrides: await readJson<AdminGalleryItem[]>("gallery-overrides.json", []), hiddenIds: await readJson<string[]>("hidden-gallery.json", []) }));
 router.get("/api/admin/categories", requireAdmin, async (_req, res) => res.json(await readJson<string[]>("gallery-categories.json", defaultGalleryCategories)));
 router.get("/api/public/categories", async (_req, res) => res.json(await readJson<string[]>("gallery-categories.json", defaultGalleryCategories)));
 router.post("/api/admin/categories", requireAdmin, async (req, res) => {
@@ -295,6 +441,36 @@ router.post("/api/admin/gallery", requireAdmin, async (req, res) => {
     const item: AdminGalleryItem = { id: randomUUID(), title, description, category: category!, image: uploaded.url, imagePublicId: uploaded.publicId, ratio: ratios.includes(String(req.body?.ratio)) ? String(req.body.ratio) : "1.4", at: new Date().toISOString() };
     items.push(item); await saveJson("gallery.json", items); res.status(201).json(item);
   } catch (error) { res.status(503).json({ error: error instanceof Error ? error.message : "Cloudinary image upload failed." }); }
+});
+router.put("/api/admin/gallery/:id", requireAdmin, async (req, res) => {
+  const id = req.params.id;
+  const title = clean(req.body?.title, 160); const description = clean(req.body?.description, 1200); const category = clean(req.body?.category, 40); const imageData = req.body?.imageData;
+  const categories = await readJson<string[]>("gallery-categories.json", defaultGalleryCategories);
+  if (!title || !description || !categories.some((item) => item === category)) { res.status(400).json({ error: "Add a title, description and valid category." }); return; }
+  const items = await readJson<AdminGalleryItem[]>("gallery.json", []);
+  const index = items.findIndex((item) => item.id === id);
+  const overrides = await readJson<AdminGalleryItem[]>("gallery-overrides.json", []);
+  const overrideIndex = overrides.findIndex((item) => item.id === id);
+  if (index < 0 && !id.startsWith("seed-")) { res.status(404).json({ error: "Gallery post not found." }); return; }
+  let uploaded: { url: string; publicId: string } | undefined;
+  if (typeof imageData === "string" && imageData) {
+    const match = imageData.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/);
+    if (!match || Buffer.byteLength(match[2], "base64") > 5 * 1024 * 1024) { res.status(400).json({ error: "Use a PNG, JPG or WebP image up to 5 MB." }); return; }
+    try { uploaded = await uploadImage(imageData, "band-of-brothers/gallery"); }
+    catch (error) { res.status(503).json({ error: error instanceof Error ? error.message : "Cloudinary image upload failed." }); return; }
+  }
+  const current = index >= 0 ? items[index] : overrides[overrideIndex];
+  const updated: AdminGalleryItem = { ...(current ?? { id, image: "", ratio: String(req.body?.ratio ?? "1.4"), at: new Date().toISOString() }), title, description, category, ...(uploaded ? { image: uploaded.url, imagePublicId: uploaded.publicId } : {}) };
+  if (index >= 0) {
+    items[index] = updated;
+    await saveJson("gallery.json", items);
+  } else {
+    if (overrideIndex >= 0) overrides[overrideIndex] = updated; else overrides.push(updated);
+    await saveJson("gallery-overrides.json", overrides);
+  }
+  if (uploaded && current?.imagePublicId) await removeCloudinaryImage(current.imagePublicId).catch(() => undefined);
+  else if (uploaded && current?.image.startsWith("/uploads/")) await unlink(path.resolve("../web/public", `.${current.image}`)).catch(() => undefined);
+  res.json(updated);
 });
 router.delete("/api/admin/gallery/:id", requireAdmin, async (req, res) => {
   const id = req.params.id;

@@ -5,8 +5,9 @@ import type { NextFunction, Request, Response } from "express";
 import { Pool } from "pg";
 import { v2 as cloudinary } from "cloudinary";
 
-export type AdminMember = { id: string; role: string; name: string; description: string; image?: string; imagePublicId?: string };
+export type AdminMember = { id: string; role: string; name: string; description: string; email?: string; image?: string; imagePublicId?: string };
 export type AdminGalleryItem = { id: string; title: string; description: string; category: string; image: string; imagePublicId?: string; ratio: string; at: string };
+export type StoryPost = { id: string; slug: string; title: string; excerpt: string; body: string; category: string; location: string; author: string; coverImage: string; coverImagePublicId?: string; coverAlt: string; status: "draft" | "published"; createdAt: string; updatedAt: string; publishedAt?: string };
 export type AdminAccount = { id: string; username: string; email: string; displayName?: string; salt: string; passwordHash: string; at: string; primary?: boolean };
 
 export const initialMembers: AdminMember[] = [
@@ -78,7 +79,7 @@ async function migrateLocalFile(file: string, lines = false) {
 export async function initializeDatabase() {
   if (!database) return;
   await database.query("CREATE TABLE IF NOT EXISTS bob_store (collection TEXT PRIMARY KEY, data JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
-  for (const file of ["admins.json", "members.json", "gallery.json", "hidden-gallery.json", "gallery-categories.json"]) await migrateLocalFile(file);
+  for (const file of ["admins.json", "members.json", "gallery.json", "hidden-gallery.json", "gallery-categories.json", "stories.json"]) await migrateLocalFile(file);
   for (const file of ["messages.jsonl", "brm-registrations.jsonl"]) await migrateLocalFile(file, true);
   await database.query("CREATE TABLE IF NOT EXISTS admin_password_resets (token_hash TEXT PRIMARY KEY, admin_id TEXT NOT NULL, expires_at TIMESTAMPTZ NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
 }

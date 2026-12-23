@@ -1,37 +1,173 @@
-# Band of Brothers MC
+# Band of Brothers MC Bhutan
 
-API:  cd api && npm install && npm run dev   (port 4000)
-Web:  cd web && npm install && npm run dev   (port 3000)
+Band of Brothers MC Bhutan is the public website and administration system for the motorcycle club. It introduces the club and its community work, shares ride and club stories, presents the Bhutan Riders Meet (BRM), and provides online BRM registration. Club administrators use a private dashboard to manage content, review submissions, and contact registrants.
 
-API code is organized under `api/src/routes` for HTTP endpoints and `api/src/models` for data types, storage, database setup and admin helpers. `api/src/index.ts` loads configuration and starts the server.
+## What the project does
 
-- Images in web/public are cropped from screenshots. Replace with originals (same file names).
-- When `DATABASE_URL` is set, member/admin records, gallery metadata, categories, messages and BRM registrations are stored in PostgreSQL. On first connection, existing `api/data` records are imported into the database. Without `DATABASE_URL`, local file storage remains active.
-- The primary administrator is synchronized from ADMIN_USERNAME (or ADMIN_EMAIL), ADMIN_EMAIL (optional second login) and ADMIN_PASSWORD in api/.env whenever the API starts. Edit those values and restart the API to change the primary login. Signed-in admins can add and remove other admins from the dashboard; the primary account cannot be removed. Passwords for dashboard-created accounts are stored as salted hashes.
-- Admin features include member updates, gallery uploads (PNG/JPG/WebP up to 5 MB), contact message notifications and a separate BRM registration inbox. Configured Cloudinary stores uploaded gallery and member images; only their URLs and public IDs are stored in PostgreSQL.
-- Before going live, set NEXT_PUBLIC_API_URL and WEB_ORIGIN, configure the admin credentials, and add rate limiting and HTTPS.
+### Public website
 
-Create `api/.env` before starting the API:
+- **Home (`/`)**: club introduction, highlights, latest published stories, and contact form.
+- **About (`/about`)**: club story, values, leadership, and chapter information.
+- **Charity & community (`/charity`)**: community and service activities.
+- **Gallery (`/gallery`)**: photographs grouped by category.
+- **Stories (`/stories`)**: published ride reports, community news, and club posts. Each story has its own page at `/stories/{slug}`.
+- **Register for BRM (`/register`)**: event information, countdown, and registration form. The API rejects submissions using an email address or phone number that is already registered.
+- **Contact**: visitors can send the club a message from the home page.
+
+### Admin dashboard
+
+Sign in at `/admin`. Admin pages require an authenticated session.
+
+- **Overview**: counts for unread and total contact messages, unread and total BRM registrations, and member profiles.
+- **BRM registrations**: review submitted rider and event details.
+- **Messages**: read contact form messages.
+- **Members**: manage the leadership/member profiles shown publicly. A private email can be saved for announcements; member emails are removed from the public members API response.
+- **Gallery**: add, update, hide, or remove gallery posts and manage categories.
+- **Stories**: write, edit, publish, save drafts, and delete posts.
+- **Announcements**: send an individual email to BRM registrants, member profiles with a saved email, or both. Duplicate addresses are sent once. Sending requires the Resend configuration below.
+- **Profile and account access**: update admin profiles and passwords; the primary admin can manage additional admin accounts.
+
+The current app has an admin-managed profile list, not a separate full club membership enrollment database. The Members announcement audience consists of profiles that have an email saved in **Admin > Members**.
+
+## How it works
+
+The repository contains two separate Node.js applications:
+
+```text
+web/  Next.js 15 website and admin interface
+api/  Express 5 API, admin authentication, and data access
+```
+
+The browser uses the Express API for form submissions and admin actions. The Next.js server also requests public story data when rendering the Stories and homepage sections. The API allows credentialed requests from the origin configured in `WEB_ORIGIN`.
+
+The API can store records in either local files or PostgreSQL:
+
+- Without `DATABASE_URL`, data is kept under `api/data` for local development.
+- With `DATABASE_URL`, the API creates a `bob_store` table and stores collections there. It also creates a table for password reset tokens.
+- At startup, the API imports local `api/data` collections into an empty database when those files exist. That is useful for local migration, but a production deployment will not automatically have ignored local data files. Export and migrate existing records deliberately before launch.
+- Uploaded images are stored in Cloudinary. The database stores their URLs and Cloudinary public IDs so admins can replace or remove uploads.
+
+Admin login uses a signed, HTTP-only cookie. The primary admin credentials are read from the API environment at startup. Additional admin passwords are stored as salted hashes. Password recovery and announcements use the Resend email API.
+
+## Requirements
+
+- Node.js 20 or later (Node.js 22 LTS is a good choice)
+- npm
+- Optional for local development: PostgreSQL, Cloudinary, and Resend accounts
+
+## Run locally
+
+Install and start each app in a separate terminal from the repository root.
+
+### API
+
+```powershell
+cd api
+npm install
+npm run dev
+```
+
+The API listens on port `4000` by default.
+
+Create `api/.env` for the API settings. Do not commit this file or share its secret values.
 
 ```dotenv
+PORT=4000
+WEB_ORIGIN=http://localhost:3000
 ADMIN_USERNAME=your-admin-username
 ADMIN_EMAIL=your-admin-email@example.com
 ADMIN_PASSWORD=replace-with-a-unique-password
 ADMIN_SESSION_SECRET=replace-with-a-long-random-secret
-WEB_ORIGIN=http://localhost:3000
-DATABASE_URL=postgresql://user:password@host:5432/database?sslmode=verify-full
+
+# Optional: when omitted, local JSON files are used.
+DATABASE_URL=postgresql://username:password@host:5432/database
+
+# Needed for image uploads.
 CLOUDINARY_CLOUD_NAME=your-cloud-name
 CLOUDINARY_API_KEY=your-api-key
 CLOUDINARY_API_SECRET=your-api-secret
+
+# Needed for password recovery and Announcements.
 RESEND_API_KEY=your-resend-api-key
 EMAIL_FROM=Band of Brothers <admin@your-verified-domain.com>
 PUBLIC_APP_URL=http://localhost:3000
 ```
 
-Replace the PostgreSQL example with the connection string from your Postgres provider. The API creates its `bob_store` table and imports existing local data on startup.
+Use the database connection string supplied by your PostgreSQL provider. The API reads `api/.env` when it starts; restart it after changing values. `EMAIL_FROM` must be an address/domain authorized by your email provider. Keep Cloudinary and Resend secrets on the API only.
 
-Create a Cloudinary account, then copy the Cloud name, API key and API secret from **Console settings → API Keys** into `api/.env`. The API secret must stay server-side; do not put it in a `NEXT_PUBLIC_` variable or share it in chat. See [Cloudinary credential setup](https://cloudinary.com/documentation/developer_onboarding_faq_find_credentials) and [Node.js upload docs](https://cloudinary.com/documentation/node_image_and_video_upload).
+### Website
 
-The API will reject admin sign-ins until the admin values are set. Do not commit `api/.env`.
+In a second terminal:
 
-Admin password recovery sends a one-time link through Resend. Add a Resend API key and a sender address from a verified domain before using the forgot-password form. Reset tokens are stored hashed and expire after 30 minutes. For production, set `PUBLIC_APP_URL` to the deployed website origin.
+```powershell
+cd web
+npm install
+npm run dev
+```
+
+The website runs at `http://localhost:3000`. Create `web/.env.local` with the API URL:
+
+```dotenv
+NEXT_PUBLIC_API_URL=http://localhost:4000
+```
+
+Restart the website after changing this value.
+
+## Useful commands
+
+Run these from the relevant `api` or `web` directory:
+
+| Application | Command | Purpose |
+| --- | --- | --- |
+| API | `npm run dev` | Start the API with file watching |
+| API | `npm run build` | Compile TypeScript to `api/dist` |
+| API | `npm start` | Start the compiled API |
+| Website | `npm run dev` | Start the Next.js development server |
+| Website | `npm run build` | Create a production build |
+| Website | `npm start` | Start the production website server |
+
+## Email configuration
+
+The API already sends password recovery emails through Resend. The Announcements feature uses the same `RESEND_API_KEY` and `EMAIL_FROM` values. If either is missing, the API returns a configuration error instead of sending. Add and verify the sender with Resend before using either email feature in production.
+
+## Deployment notes
+
+The website and API are separate services and can be deployed from this monorepo. For example, on Render, configure one service with root directory `web` and another with root directory `api`, then provision PostgreSQL and attach its `DATABASE_URL` to the API service.
+
+Set these production values in the hosting provider’s secret/environment settings:
+
+- Website: `NEXT_PUBLIC_API_URL` set to the deployed API origin. This public value is included in the built website.
+- API: `WEB_ORIGIN` set to the exact deployed website origin.
+- API: `DATABASE_URL`, `ADMIN_USERNAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and a long random `ADMIN_SESSION_SECRET`.
+- API: Cloudinary variables for image uploads.
+- API: `RESEND_API_KEY`, `EMAIL_FROM`, and `PUBLIC_APP_URL` for email delivery and reset links.
+- API: set `NODE_ENV=production` so the admin cookie is marked secure.
+
+Keep the website and API on HTTPS. After deployment, check that sign-in, forms, image uploads, email delivery, and database persistence work from the public URLs. Back up and migrate any existing local records before switching traffic; local development data is not automatically transferred to a new host.
+
+## Main API routes
+
+Public routes include:
+
+- `POST /api/contact`
+- `POST /api/brm-registration`
+- `GET /api/public/members`
+- `GET /api/public/gallery` and `GET /api/public/categories`
+- `GET /api/public/stories` and `GET /api/public/stories/:slug`
+
+Admin routes are under `/api/admin` and require the admin session, except login and password reset. They cover the dashboard summary, contact messages, BRM registrations, members, gallery, stories, announcements, account/profile management, and member image uploads.
+
+## Project structure
+
+```text
+api/
+  src/index.ts             API startup, CORS, JSON parsing, and configuration
+  src/routes/api.ts        Public and admin HTTP endpoints
+  src/models/store.ts      Data types, storage, database setup, and admin helpers
+  data/                    Local data files (ignored by Git)
+web/
+  app/                     Public pages and admin route pages
+  components/              Navigation, forms, gallery, stories, and admin UI
+  public/                  Static images and other public assets
+  data/                    Static website content such as gallery items
+```

@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import ImagePlaceholder from "@/components/ImagePlaceholder";
+import Image from "next/image";
 
-type Story = [string, string];
+type Story = [string, string, string];
 
 export default function StoryTimeline({ items }: { items: Story[] }) {
   const listRef = useRef<HTMLOListElement>(null);
@@ -48,13 +48,13 @@ export default function StoryTimeline({ items }: { items: Story[] }) {
       <span className="story-ride-line" aria-hidden="true" />
       <span className="story-ride-progress" style={{ transform: `scaleY(${rideProgress})` }} aria-hidden="true" />
       <span className="story-rider" style={{ top: `${24 + Math.max(0, (listRef.current?.clientHeight ?? 48) - 48) * rideProgress}px` }} aria-hidden="true">🏍️</span>
-      {items.map(([title, text], i) => (
+      {items.map(([title, text, image], i) => (
         <li key={title} data-story-index={i} className={`story-item relative z-[1] flex gap-6 pb-10 ${active === i ? "is-active" : ""}`}>
           <span className="story-marker z-10 grid size-12 shrink-0 place-items-center rounded-full border border-stone bg-coal font-display text-xl">0{i + 1}</span>
           <div className="min-w-0">
             <h3 className="story-title mb-3 font-display text-3xl">{title}</h3>
             <div className="flex flex-col gap-6 sm:flex-row">
-              <ImagePlaceholder label={`Story image ${i + 1}`} className="story-image aspect-[4/3] w-52 shrink-0 self-start rounded" />
+              <Image src={image} alt={`${title} group photo`} width={800} height={600} className="story-image aspect-[4/3] w-52 shrink-0 self-start rounded object-cover" />
               <p className="text-sm leading-6 text-stone">{text}</p>
             </div>
           </div>
