@@ -132,7 +132,9 @@ The API already sends password recovery emails through Resend. The Announcements
 
 ## Deployment notes
 
-The website and API are separate services and can be deployed from this monorepo. For example, on Render, configure one service with root directory `web` and another with root directory `api`, then provision PostgreSQL and attach its `DATABASE_URL` to the API service.
+The website and API are separate services and can be deployed from this monorepo. The root `render.yaml` defines both services and a PostgreSQL database for a Render Blueprint deploy. In Render, create a Blueprint from this GitHub repository and provide the prompted admin, Cloudinary and Resend values. The API and web origins are wired automatically between services.
+
+The Blueprint uses free plans for an initial deployment. Render's free web services can sleep when idle, and its free PostgreSQL database expires after 30 days. Upgrade the database before then to retain registrations, messages and admin data. For continuous production use, upgrade the web services too.
 
 Set these production values in the hosting provider’s secret/environment settings:
 

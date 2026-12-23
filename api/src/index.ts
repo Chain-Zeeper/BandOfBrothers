@@ -22,5 +22,6 @@ await syncPrimaryAdminFromEnv();
 const app = express();
 app.use(cors({ origin: process.env.WEB_ORIGIN ?? "http://localhost:3000", credentials: true }));
 app.use(express.json({ limit: "9mb" }));
+app.get("/health", (_req, res) => res.json({ ok: true }));
 app.use(apiRoutes);
 app.listen(Number(process.env.PORT ?? 4000), () => console.log("API running"));

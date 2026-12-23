@@ -387,16 +387,16 @@ router.post("/api/admin/stories", requireAdmin, async (req, res) => {
   if (!match || Buffer.byteLength(match[2], "base64") > 5 * 1024 * 1024) { res.status(400).json({ error: "Use a PNG, JPG or WebP cover photo up to 5 MB." }); return; }
   try {
     const uploaded = await uploadImage(imageData, "band-of-brothers/stories"); const now = new Date().toISOString();
-    const item: StoryPost = { ...input, id: randomUUID(), coverImage: uploaded.url, coverImagePublicId: uploaded.publicId, createdAt: now, updatedAt: now, ...(input.status === "published" ? { publishedAt: now } : {}) };
+    const item: StoryPost = { ...input, title: input.title!, excerpt: input.excerpt!, body: input.body!, category: input.category!, coverAlt: input.coverAlt!, id: randomUUID(), coverImage: uploaded.url, coverImagePublicId: uploaded.publicId, createdAt: now, updatedAt: now, ...(input.status === "published" ? { publishedAt: now } : {}) };
     stories.push(item); await saveJson("stories.json", stories); res.status(201).json(item);
   } catch (error) { res.status(503).json({ error: error instanceof Error ? error.message : "Story cover upload failed." }); }
 });
 router.put("/api/admin/stories/:id", requireAdmin, async (req, res) => {
   const input = storyInput(req.body); const imageData = req.body?.imageData;
   if (!input.title || !input.slug || !input.excerpt || !input.body || !input.category || !input.coverAlt) { res.status(400).json({ error: "Add a title, URL slug, excerpt, story, category and image description." }); return; }
-  const stories = await readJson<StoryPost[]>("stories.json", []); const index = stories.findIndex((item) => item.id === req.params.id);
+  const id = String(req.params.id); const stories = await readJson<StoryPost[]>("stories.json", []); const index = stories.findIndex((item) => item.id === id);
   if (index < 0) { res.status(404).json({ error: "Story not found." }); return; }
-  if (stories.some((item) => item.id !== req.params.id && item.slug === input.slug)) { res.status(409).json({ error: "That story URL is already in use." }); return; }
+  if (stories.some((item) => item.id !== id && item.slug === input.slug)) { res.status(409).json({ error: "That story URL is already in use." }); return; }
   let uploaded: { url: string; publicId: string } | undefined;
   if (typeof imageData === "string" && imageData) {
     const match = imageData.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/);
@@ -405,7 +405,7 @@ router.put("/api/admin/stories/:id", requireAdmin, async (req, res) => {
     catch (error) { res.status(503).json({ error: error instanceof Error ? error.message : "Story cover upload failed." }); return; }
   }
   const current = stories[index]; const now = new Date().toISOString();
-  const updated: StoryPost = { ...current, ...input, ...(uploaded ? { coverImage: uploaded.url, coverImagePublicId: uploaded.publicId } : {}), updatedAt: now, ...(input.status === "published" ? { publishedAt: current.publishedAt ?? now } : {}) };
+  const updated: StoryPost = { ...current, ...input, title: input.title!, excerpt: input.excerpt!, body: input.body!, category: input.category!, coverAlt: input.coverAlt!, ...(uploaded ? { coverImage: uploaded.url, coverImagePublicId: uploaded.publicId } : {}), updatedAt: now, ...(input.status === "published" ? { publishedAt: current.publishedAt ?? now } : {}) };
   stories[index] = updated; await saveJson("stories.json", stories);
   if (uploaded && current.coverImagePublicId) await removeCloudinaryImage(current.coverImagePublicId).catch(() => undefined);
   res.json(updated);
@@ -443,7 +443,7 @@ router.post("/api/admin/gallery", requireAdmin, async (req, res) => {
   } catch (error) { res.status(503).json({ error: error instanceof Error ? error.message : "Cloudinary image upload failed." }); }
 });
 router.put("/api/admin/gallery/:id", requireAdmin, async (req, res) => {
-  const id = req.params.id;
+  const id = String(req.params.id);
   const title = clean(req.body?.title, 160); const description = clean(req.body?.description, 1200); const category = clean(req.body?.category, 40); const imageData = req.body?.imageData;
   const categories = await readJson<string[]>("gallery-categories.json", defaultGalleryCategories);
   if (!title || !description || !categories.some((item) => item === category)) { res.status(400).json({ error: "Add a title, description and valid category." }); return; }
@@ -460,7 +460,7 @@ router.put("/api/admin/gallery/:id", requireAdmin, async (req, res) => {
     catch (error) { res.status(503).json({ error: error instanceof Error ? error.message : "Cloudinary image upload failed." }); return; }
   }
   const current = index >= 0 ? items[index] : overrides[overrideIndex];
-  const updated: AdminGalleryItem = { ...(current ?? { id, image: "", ratio: String(req.body?.ratio ?? "1.4"), at: new Date().toISOString() }), title, description, category, ...(uploaded ? { image: uploaded.url, imagePublicId: uploaded.publicId } : {}) };
+  const updated: AdminGalleryItem = { ...(current ?? { id, image: "", ratio: String(req.body?.ratio ?? "1.4"), at: new Date().toISOString() }), title, description, category: category!, ...(uploaded ? { image: uploaded.url, imagePublicId: uploaded.publicId } : {}) };
   if (index >= 0) {
     items[index] = updated;
     await saveJson("gallery.json", items);
@@ -469,11 +469,11 @@ router.put("/api/admin/gallery/:id", requireAdmin, async (req, res) => {
     await saveJson("gallery-overrides.json", overrides);
   }
   if (uploaded && current?.imagePublicId) await removeCloudinaryImage(current.imagePublicId).catch(() => undefined);
-  else if (uploaded && current?.image.startsWith("/uploads/")) await unlink(path.resolve("../web/public", `.${current.image}`)).catch(() => undefined);
+  else if (uploaded && current?.image?.startsWith("/uploads/")) await unlink(path.resolve("../web/public", `.${current.image}`)).catch(() => undefined);
   res.json(updated);
 });
 router.delete("/api/admin/gallery/:id", requireAdmin, async (req, res) => {
-  const id = req.params.id;
+  const id = String(req.params.id);
   const items = await readJson<AdminGalleryItem[]>("gallery.json", []); const removed = items.find((item) => item.id === id);
   if (removed) {
     await saveJson("gallery.json", items.filter((item) => item.id !== id));

@@ -4,7 +4,7 @@ import AboutPrinciples from "@/components/AboutPrinciples";
 import ChapterMap from "@/components/ChapterMap";
 import LeadershipGrid from "@/components/LeadershipGrid";
 
-const leaders = [
+const leaders: [string, string, string][] = [
   ["Chief", "Sonam Tshering", "Guides the club, chairs meetings and oversees approved ride plans."],
   ["Vice Chief", "Otoko", "Supports the Chief and carries out those duties in their absence."],
   ["Chief Advisor", "Sailesh", "Advises the club on key decisions, direction and the road ahead."],

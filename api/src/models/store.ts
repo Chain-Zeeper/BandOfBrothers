@@ -141,7 +141,7 @@ export async function syncPrimaryAdminFromEnv() {
   const admins = await readJson<AdminAccount[]>("admins.json", []); const primary = admins.find((item) => item.primary) ?? admins[0];
   const salt = primary?.salt ?? randomBytes(16).toString("hex");
   const updated: AdminAccount = { id: primary?.id ?? randomUUID(), username, email, displayName: primary?.displayName ?? username, salt, passwordHash: scryptSync(password, salt, 64).toString("hex"), at: primary?.at ?? new Date().toISOString(), primary: true };
-  const next = admins.filter((item) => item.id !== primary?.id).map((item) => ({ ...item, primary: false })); next.unshift(updated);
+  const next: AdminAccount[] = admins.filter((item) => item.id !== primary?.id).map((item) => ({ ...item, primary: false })); next.unshift(updated);
   const unchanged = primary?.username === updated.username && primary.email === updated.email && primary.passwordHash === updated.passwordHash && primary.primary === true;
   if (!unchanged) await saveJson("admins.json", next);
 }
