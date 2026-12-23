@@ -3,5 +3,6 @@ api/.env
 api/data/
 api/dist/
 web/.next/
+web/.next-dev/
 web/out/
 web/public/uploads/
