@@ -5,6 +5,7 @@ import { useEffect, useState, type FormEvent } from "react";
 const api = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 type Audience = "brm" | "members" | "both";
 type RecipientCounts = Record<Audience, number>;
+type PendingAnnouncement = { audience: Audience; subject: string; message: string; recipientCount: number; form: HTMLFormElement };
 
 async function request<T>(route: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${api}${route}`, { ...init, credentials: "include", headers: { ...(init?.body ? { "Content-Type": "application/json" } : {}), ...init?.headers } });
@@ -18,6 +19,7 @@ export default function AdminAnnouncements() {
   const [audience, setAudience] = useState<Audience>("brm");
   const [status, setStatus] = useState("Loading recipient counts...");
   const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<PendingAnnouncement | null>(null);
 
   useEffect(() => {
     void request<RecipientCounts>("/api/admin/announcement-recipients").then((result) => { setCounts(result); setStatus(""); }).catch((error) => setStatus(error instanceof Error ? error.message : "Could not load recipients."));
@@ -31,15 +33,22 @@ export default function AdminAnnouncements() {
     const message = String(data.get("message") ?? "").trim();
     const recipientCount = counts[audience];
     if (!recipientCount) { setStatus("There are no saved email addresses in this group."); return; }
-    if (!window.confirm(`Send this announcement to ${recipientCount} recipient${recipientCount === 1 ? "" : "s"}?`)) return;
+    setPending({ audience, subject, message, recipientCount, form });
+  }
+
+  async function confirmSend() {
+    if (!pending) return;
+    const announcement = pending;
     setBusy(true); setStatus("Sending announcement emails...");
     try {
-      const result = await request<{ sent: number; failed: number; recipientCount: number }>("/api/admin/announcements", { method: "POST", body: JSON.stringify({ audience, subject, message }) });
+      const result = await request<{ sent: number; failed: number; recipientCount: number }>("/api/admin/announcements", { method: "POST", body: JSON.stringify({ audience: announcement.audience, subject: announcement.subject, message: announcement.message }) });
       setStatus(`Announcement sent to ${result.sent} of ${result.recipientCount} recipients.${result.failed ? ` ${result.failed} email${result.failed === 1 ? "" : "s"} failed.` : ""}`);
-      if (result.sent) form.reset();
+      if (result.sent) announcement.form.reset();
     } catch (error) { setStatus(error instanceof Error ? error.message : "Could not send announcement."); }
-    finally { setBusy(false); }
+    finally { setBusy(false); setPending(null); }
   }
+
+  const audienceLabel = pending?.audience === "brm" ? "BRM registrants" : pending?.audience === "members" ? "members with email" : "BRM registrants and members";
 
   return <section className="admin-announcements">
     <div className="admin-section-heading"><div><p>Send event updates to registered contacts</p><h2>Announcements</h2></div></div>
@@ -52,5 +61,6 @@ export default function AdminAnnouncements() {
       <label>Message<textarea name="message" required maxLength={10000} rows={12} placeholder="Write your announcement..." /></label>
       <button className="admin-primary" disabled={busy || !counts[audience]}>{busy ? "Sending..." : `Send announcement to ${counts[audience]}`}</button>
     </form>
+    {pending && <div className="admin-confirm-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setPending(null); }}><section className="admin-confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="announcement-confirm-title" aria-describedby="announcement-confirm-description"><span>Announcement</span><h2 id="announcement-confirm-title">Send this message?</h2><p id="announcement-confirm-description">This will email {pending.recipientCount} {audienceLabel}.</p><p className="announcement-confirm-subject"><b>Subject:</b> {pending.subject}</p><p className="announcement-confirm-message">{pending.message}</p><div><button type="button" onClick={() => setPending(null)} disabled={busy}>Cancel</button><button type="button" className="admin-confirm-remove" onClick={() => void confirmSend()} disabled={busy}>{busy ? "Sending…" : "Send announcement"}</button></div></section></div>}
   </section>;
 }
