@@ -7,9 +7,9 @@ export default function Countdown({ showSeconds = true }: { showSeconds?: boolea
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
     setNow(Date.now());
-    const id = setInterval(() => setNow(Date.now()), 1_000);
+    const id = setInterval(() => setNow(Date.now()), showSeconds ? 1_000 : 60_000);
     return () => clearInterval(id);
-  }, []);
+  }, [showSeconds]);
   const s = now === null ? 0 : Math.max(0, Math.floor((start - now) / 1_000));
   const parts = [["Days", Math.floor(s / 86_400)], ["Hours", Math.floor(s / 3_600) % 24], ["Mins", Math.floor(s / 60) % 60], ["Secs", s % 60]] as const;
   return (

@@ -23,9 +23,9 @@ export default function RegisterPage() {
         <p className="brm-lead">Three days of riding, friendship and new beginnings. Panbang, Bhutan — a new destination, one riding community.</p>
       </div>
       <div className="brm-feature">
-        <Image src="/panbang-venue.webp" alt="Panbang venue and surrounding hills" width={1672} height={1117} className="brm-feature__image object-cover" />
+        <Image src="/panbang-venue.webp" alt="Panbang venue and surrounding hills" width={1672} height={1117} sizes="(min-width: 801px) 50vw, calc(100vw - 40px)" className="brm-feature__image object-cover" />
         <div className="brm-feature__copy">
-          <Image src="/bhutan-riders-meet-logo.png" alt="Bhutan Riders Meet: Ride, Explore, Connect" width={1536} height={1024} className="brm-feature__logo" />
+          <Image src="/bhutan-riders-meet-logo.png" alt="Bhutan Riders Meet: Ride, Explore, Connect" width={1536} height={1024} sizes="(min-width: 801px) 260px, 180px" className="brm-feature__logo" />
           <h2>Panbang.<br />Where we come together.</h2>
           <p className="brm-date">21–23 February 2027 · Bhutan</p>
           <p className="brm-note">This first edition is open to Bhutanese riders only.</p>

@@ -2,7 +2,6 @@ import Link from "next/link";
 import Image from "next/image";
 import Countdown from "@/components/Countdown";
 import ContactForm from "@/components/ContactForm";
-import ImagePlaceholder from "@/components/ImagePlaceholder";
 import StoryTimeline from "@/components/StoryTimeline";
 import LatestStories from "@/components/LatestStories";
 
@@ -44,13 +43,13 @@ export default function Home() {
       <div className="bg-ink py-4">
         <div className={wrap}>
           <div data-reveal className="reveal flex flex-wrap items-center gap-6 border-t-2 border-rust bg-stone p-6 text-ink md:p-7">
-            <Image src="/bhutan-riders-meet-logo.png" alt="Bhutan Riders Meet: Ride, Explore, Connect" width={1536} height={1024} className="h-28 w-44 shrink-0 object-contain sm:h-32 sm:w-52" />
+            <Image src="/bhutan-riders-meet-logo.png" alt="Bhutan Riders Meet: Ride, Explore, Connect" width={1536} height={1024} sizes="(min-width: 640px) 208px, 176px" className="h-28 w-44 shrink-0 object-contain sm:h-32 sm:w-52" />
             <div className="min-w-[220px] flex-1">
               <p className="text-[10px] font-bold uppercase tracking-[.14em] text-ink/70">1st edition · Band of Brothers MC</p>
               <h2 className="mt-1 font-display text-3xl uppercase">Bhutan Riders Meet <span className="text-rust">2027</span></h2>
               <p className="mt-1 text-xs text-ink/70">Panbang, Bhutan · 21–23 February</p>
             </div>
-            <Countdown />
+            <Countdown showSeconds={false} />
             <Link href="/register" className="inline-flex items-center gap-2 bg-ink px-5 py-3 text-xs font-bold text-bone hover:bg-rust">Explore the meet {arrowIcon}</Link>
           </div>
         </div>
@@ -64,7 +63,7 @@ export default function Home() {
           <p className="mb-6 text-sm leading-7">Our journey began with shared rides in 2016. Today, we ride with a cause - caring for nature, supporting families and giving back to the communities along our routes.</p>
           <Link href="/about" className="inline-flex border border-white/25 px-5 py-3 text-xs font-bold hover:border-rust hover:bg-rust">Get to know us</Link>
         </div>
-        <Image src="/brotherhood-buddha-group.jpeg" alt="Band of Brothers members together at Buddha Dordenma in Bhutan" width={1280} height={960} className="reveal-image aspect-[4/3] w-full object-cover" />
+        <Image src="/brotherhood-buddha-group.jpeg" alt="Band of Brothers members together at Buddha Dordenma in Bhutan" width={1280} height={960} sizes="(min-width: 1380px) 636px, (min-width: 768px) calc(50vw - 24px), calc(100vw - 48px)" className="reveal-image aspect-[4/3] w-full object-cover" />
       </section>
 
       <section id="story" className={`${wrap} pb-20`}>
@@ -81,7 +80,7 @@ export default function Home() {
               <span className="value-orbit" aria-hidden="true" />
               <span className="value-number absolute right-5 top-1 z-[1] font-display text-5xl text-white/15">0{i + 1}</span>
               <span className="value-icon relative z-[1] mb-6 flex h-[72px] w-28 items-center" aria-hidden="true">
-                <Image src={valueImages[i]} alt="" width={245} height={120} className="h-full w-full object-contain object-left" />
+                <Image src={valueImages[i]} alt="" width={245} height={120} sizes="112px" className="h-full w-full object-contain object-left" />
               </span>
               <h3 className="font-display text-3xl">{title}</h3>
               <p className="mt-2 max-w-xs text-sm leading-6 text-stone">{text}</p>
@@ -95,7 +94,7 @@ export default function Home() {
         <p className={eyebrow}>Out on the road</p>
         <h2 className={`${h2} mb-8`}>The next adventure.</h2>
         <Link href="/register" data-reveal className="reveal adventure-card grid border border-white/15 md:grid-cols-[1.15fr_1fr]">
-          <Image src="/panbang-venue.webp" alt="Panbang Riders Meet venue surrounded by Bhutanese hills" width={1672} height={1117} className="min-h-56 w-full object-cover" />
+          <Image src="/panbang-venue.webp" alt="Panbang Riders Meet venue surrounded by Bhutanese hills" width={1672} height={1117} sizes="(min-width: 1380px) 690px, (min-width: 768px) 50vw, calc(100vw - 48px)" className="min-h-56 w-full object-cover" />
           <div className="p-9">
             <p className="text-xs font-bold uppercase">21-23 Feb 2027</p>
             <h3 className="my-2 font-display text-3xl">1st Bhutan Riders Meet</h3>

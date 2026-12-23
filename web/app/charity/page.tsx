@@ -22,7 +22,7 @@ export default function CharityPage() {
             <Link href="/#contact" className="charity-link">Talk to us about a community initiative <Arrow /></Link>
           </div>
           <figure className="charity-feature">
-            <Image src="/kezang-family-home.jpeg" alt="Band of Brothers members helping rebuild a family home" width={1920} height={1280} className="charity-feature__image object-cover" />
+            <Image src="/kezang-family-home.jpeg" alt="Band of Brothers members helping rebuild a family home" width={1920} height={1280} sizes="(min-width: 801px) 55vw, calc(100vw - 40px)" className="charity-feature__image object-cover" />
             <figcaption><span>Family & community</span><span>Rebuilding Kezang's family home</span></figcaption>
           </figure>
         </div>
@@ -34,15 +34,15 @@ export default function CharityPage() {
         </div>
         <div className="charity-stories">
           <article className="charity-story charity-story--school" data-reveal>
-            <Image src="/school-charity-ride.jpeg" alt="Band of Brothers riders visiting school children" width={1080} height={720} className="charity-story__image object-cover" />
+            <Image src="/school-charity-ride.jpeg" alt="Band of Brothers riders visiting school children" width={1080} height={720} sizes="(min-width: 801px) 50vw, calc(100vw - 40px)" className="charity-story__image object-cover" />
             <div className="charity-story__copy"><p className="charity-story__intro">People, places and moments<br />that stay with us.</p><span className="charity-index">01 / Connection</span><h3>A school visit.</h3><p>Time with students brings laughter, connection and a reminder that the people we meet matter just as much as the roads we travel.</p></div>
           </article>
           <article className="charity-story charity-story--care" data-reveal>
-            <Image src="/shelter-rice.jpeg" alt="Band of Brothers members donating rice at a dog shelter" width={1080} height={720} className="charity-story__image object-cover" />
+            <Image src="/shelter-rice.jpeg" alt="Band of Brothers members donating rice at a dog shelter" width={1080} height={720} sizes="(min-width: 801px) 50vw, calc(100vw - 40px)" className="charity-story__image object-cover" />
             <div className="charity-story__copy"><span className="charity-index">02 / Care</span><h3>Rice for a dog shelter.</h3><p>Care reaches beyond people, too. A rice donation for a dog shelter is a practical gesture of support for the animals and those looking after them.</p></div>
           </article>
           <article className="charity-story charity-story--community" data-reveal>
-            <Image src="/community-stupa.jpeg" alt="Band of Brothers members at the 108 Stupa donation" width={1920} height={1080} className="charity-story__image object-cover" />
+            <Image src="/community-stupa.jpeg" alt="Band of Brothers members at the 108 Stupa donation" width={1920} height={1080} sizes="(min-width: 801px) 50vw, calc(100vw - 40px)" className="charity-story__image object-cover" />
             <div className="charity-story__copy"><span className="charity-index">03 / Community</span><h3>108 Stupa donation for GMC.</h3><p>Coming together for the 108 Stupa donation for GMC: a shared contribution rooted in community, generosity and respect.</p></div>
           </article>
         </div>
@@ -51,9 +51,9 @@ export default function CharityPage() {
       <section className="charity-joy charity-wide" data-reveal>
         <div className="charity-joy__heading"><div><span className="charity-index">04 / Joy</span><h2 className="charity-heading">Little gifts.<br />Big smiles.</h2></div><p>Soft toys, playful moments and children's smiles. These photographs capture the simple joy of giving - and the connections made along the way.</p></div>
         <div className="charity-gallery">
-          <figure><Image src="/children-toy-drive.jpeg" alt="Riders sharing toys with children" width={1920} height={1080} className="object-cover" /><figcaption>Toys for kids - sharing a moment of joy.</figcaption></figure>
-          <figure><Image src="/children-toy-moment.jpeg" alt="A child receiving a small gift" width={1080} height={1920} className="object-cover" /><figcaption>A little gift, a happy moment.</figcaption></figure>
-          <figure><Image src="/toys-ride.jpeg" alt="Band of Brothers riders carrying toys on a community ride" width={1080} height={1920} className="object-cover" /><figcaption>A journey with something to give.</figcaption></figure>
+          <figure><Image src="/children-toy-drive.jpeg" alt="Riders sharing toys with children" width={1920} height={1080} sizes="(min-width: 801px) 50vw, calc(100vw - 40px)" className="object-cover" /><figcaption>Toys for kids - sharing a moment of joy.</figcaption></figure>
+          <figure><Image src="/children-toy-moment.jpeg" alt="A child receiving a small gift" width={1080} height={1920} sizes="(min-width: 801px) 25vw, calc(100vw - 40px)" className="object-cover" /><figcaption>A little gift, a happy moment.</figcaption></figure>
+          <figure><Image src="/toys-ride.jpeg" alt="Band of Brothers riders carrying toys on a community ride" width={1080} height={1920} sizes="(min-width: 801px) 25vw, calc(100vw - 40px)" className="object-cover" /><figcaption>A journey with something to give.</figcaption></figure>
         </div>
       </section>
 

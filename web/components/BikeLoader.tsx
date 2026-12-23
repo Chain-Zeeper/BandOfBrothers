@@ -2,26 +2,24 @@
 
 import { useEffect, useState } from "react";
 
+const duration = 1_400;
+
 export default function BikeLoader() {
   const [progress, setProgress] = useState(0);
   const [visible, setVisible] = useState(true);
 
   useEffect(() => {
     const started = performance.now();
-    const duration = 2400;
-    let frame = 0;
-
-    const update = (now: number) => {
-      const amount = Math.min((now - started) / duration, 1);
+    const interval = window.setInterval(() => {
+      const amount = Math.min((performance.now() - started) / duration, 1);
       setProgress(Math.round(amount * 100));
-      if (amount < 1) frame = requestAnimationFrame(update);
-      else window.setTimeout(() => setVisible(false), 850);
-    };
+      if (amount >= 1) {
+        window.clearInterval(interval);
+        window.setTimeout(() => setVisible(false), 500);
+      }
+    }, 100);
 
-    frame = requestAnimationFrame(update);
-    return () => {
-      cancelAnimationFrame(frame);
-    };
+    return () => window.clearInterval(interval);
   }, []);
 
   if (!visible) return null;

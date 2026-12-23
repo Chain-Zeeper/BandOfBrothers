@@ -54,7 +54,7 @@ export default function StoryTimeline({ items }: { items: Story[] }) {
           <div className="min-w-0">
             <h3 className="story-title mb-3 font-display text-3xl">{title}</h3>
             <div className="flex flex-col gap-6 sm:flex-row">
-              <Image src={image} alt={`${title} group photo`} width={800} height={600} className="story-image aspect-[4/3] w-52 shrink-0 self-start rounded object-cover" />
+              <Image src={image} alt={`${title} group photo`} width={800} height={600} sizes="208px" className="story-image aspect-[4/3] w-52 shrink-0 self-start rounded object-cover" />
               <p className="text-sm leading-6 text-stone">{text}</p>
             </div>
           </div>

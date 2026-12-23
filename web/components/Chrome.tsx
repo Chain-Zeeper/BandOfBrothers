@@ -10,7 +10,7 @@ const nav = [["Home","/"],["About us","/about"],["Charity & community","/charity
 function Brand() {
   return (
     <Link href="/" className="flex items-center gap-3">
-      <Image src="/bob-crest.png" alt="Band of Brothers Motorcycle Club Bhutan crest" width={596} height={597} className="size-14 shrink-0 object-contain" />
+      <Image src="/bob-crest.png" alt="Band of Brothers Motorcycle Club Bhutan crest" width={596} height={597} sizes="56px" className="size-14 shrink-0 object-contain" />
       <span className="font-display text-xl uppercase leading-tight">Band of Brothers
         <span className="block font-sans text-[9px] font-bold tracking-[.2em] text-stone">Motorcycle Club · Bhutan</span>
       </span>
