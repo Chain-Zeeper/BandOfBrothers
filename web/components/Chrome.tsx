@@ -3,7 +3,10 @@
 import Link from "next/link";
 import Image from "next/image";
 import ActiveLink from "@/components/ActiveLink";
+import RideProgress from "@/components/RideProgress";
 import { usePathname } from "next/navigation";
+import useNow from "@/components/useNow";
+import { isRegistrationOpen } from "@/lib/brm";
 
 const nav = [["Home","/"],["About us","/about"],["Charity & community","/charity"],["Gallery","/gallery"],["Stories","/stories"],["Contact","/#contact"]];
 
@@ -20,6 +23,7 @@ function Brand() {
 
 export function Header() {
   const pathname = usePathname();
+  const meetLabel = isRegistrationOpen(useNow(0, 60_000)) ? "Register for BRM" : "Bhutan Riders Meet";
   if (pathname.startsWith("/admin/") && pathname !== "/admin") return null;
   const links = nav.map(([t, h]) => <ActiveLink key={h} href={h} label={t} />);
   return (
@@ -28,14 +32,15 @@ export function Header() {
       <nav className="hidden items-center gap-6 text-sm font-semibold lg:flex">
         {links}
         <div className="flex items-center gap-3">
-          <Link href="/register" className="border border-white/25 bg-white/10 px-5 py-3">Register for BRM ↗</Link>
+          <Link href="/register" className="border border-white/25 bg-white/10 px-5 py-3">{meetLabel} ↗</Link>
           <Link href="/admin" className="border border-white/25 px-5 py-3 transition-colors hover:border-white/60 hover:bg-white/10">Login</Link>
         </div>
       </nav>
-      <details className="lg:hidden">
+      <details key={pathname} className="lg:hidden">
         <summary className="cursor-pointer list-none border border-white/25 px-3 py-2 text-sm">Menu</summary>
-        <nav className="absolute inset-x-0 top-full flex flex-col gap-4 bg-ink p-5">{links}<Link href="/register">Register for BRM</Link><Link href="/admin">Login</Link></nav>
+        <nav className="absolute inset-x-0 top-full flex flex-col gap-4 bg-ink p-5">{links}<Link href="/register">{meetLabel}</Link><Link href="/admin">Login</Link></nav>
       </details>
+      <RideProgress />
     </header>
   );
 }

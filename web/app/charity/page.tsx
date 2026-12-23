@@ -22,7 +22,7 @@ export default function CharityPage() {
             <Link href="/#contact" className="charity-link">Talk to us about a community initiative <Arrow /></Link>
           </div>
           <figure className="charity-feature">
-            <Image src="/kezang-family-home.jpeg" alt="Band of Brothers members helping rebuild a family home" width={1920} height={1280} sizes="(min-width: 801px) 55vw, calc(100vw - 40px)" className="charity-feature__image object-cover" />
+            <Image src="/kezang-family-home.jpeg" alt="Band of Brothers members helping rebuild a family home" width={1920} height={1280} sizes="(min-width: 801px) 55vw, calc(100vw - 40px)" priority fetchPriority="high" className="charity-feature__image object-cover" />
             <figcaption><span>Family & community</span><span>Rebuilding Kezang's family home</span></figcaption>
           </figure>
         </div>

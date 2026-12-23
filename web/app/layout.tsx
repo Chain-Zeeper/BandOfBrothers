@@ -1,8 +1,10 @@
 import "./globals.css";
+import "./motion.css";
 import { Barlow_Condensed, Manrope } from "next/font/google";
 import { Header, Footer } from "@/components/Chrome";
 import BikeLoader from "@/components/BikeLoader";
 import RevealObserver from "@/components/RevealObserver";
+import PointerEffects from "@/components/PointerEffects";
 import type { Metadata } from "next";
 
 const display = Barlow_Condensed({ subsets: ["latin"], weight: "700", variable: "--f-display" });
@@ -43,7 +45,7 @@ export const metadata: Metadata = {
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${display.variable} ${body.variable}`}>
-      <body className="font-sans"><BikeLoader /><RevealObserver /><Header />{children}<Footer /></body>
+      <body className="font-sans"><BikeLoader /><RevealObserver /><PointerEffects /><Header />{children}<Footer /></body>
     </html>
   );
 }

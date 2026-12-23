@@ -37,7 +37,7 @@ export default function AboutPage() {
             <p>We believe in leadership that guides and mentors, equal respect for every member, and a peaceful brotherhood built through shared decisions and experiences.</p>
             <Link href="/#story" className="about-text-link">Read our story <Arrow /></Link>
           </div>
-          <Image src="/club-gathering.jpeg" alt="Band of Brothers members gathered together" width={1440} height={1920} sizes="(min-width: 1320px) 620px, (min-width: 801px) 50vw, calc(100vw - 40px)" className="about-group-photo object-cover object-center" />
+          <Image src="/club-gathering.jpeg" alt="Band of Brothers members gathered together" width={1440} height={1920} sizes="(min-width: 1320px) 620px, (min-width: 801px) 50vw, calc(100vw - 40px)" priority fetchPriority="high" className="about-group-photo object-cover object-center" />
         </div>
       </section>
 

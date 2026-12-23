@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import SpamTrap from "@/components/SpamTrap";
 
 const api = "";
 
@@ -44,6 +45,7 @@ export default function JoinRequestForm() {
   const field = "mt-2 w-full border border-white/20 bg-[#090909] px-3 py-3 text-sm outline-none focus:border-[#d8874b]";
   return <form onSubmit={submit} className="join-request-form">
     <h2>Let’s start a conversation.</h2>
+    <SpamTrap />
     <div className="join-request-fields">
       <label>Full name<input className={field} name="name" required maxLength={100} autoComplete="name" /></label>
       <label>Email<input className={field} name="email" type="email" required maxLength={200} autoComplete="email" /></label>

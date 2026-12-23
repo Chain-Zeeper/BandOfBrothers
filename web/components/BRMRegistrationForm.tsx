@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import SpamTrap from "@/components/SpamTrap";
 
 const api = "";
 const inputClass = "brm-input";
@@ -24,7 +25,9 @@ export default function BRMRegistrationForm() {
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error ?? "Registration could not be submitted.");
       form.reset();
-      setStatus("Your registration has been received. The organisers will contact you with updates.");
+      setStatus(result.emailSent
+        ? "Your registration has been received. We’ve sent a confirmation to your email. If you don’t see it, check your spam folder."
+        : "Your registration has been received. The organisers will contact you with updates.");
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Registration could not be submitted. Please try again.");
     } finally {
@@ -35,6 +38,7 @@ export default function BRMRegistrationForm() {
   return (
     <form onSubmit={submit} className="brm-form">
       <p className="brm-form__intro">For Bhutanese riders · Panbang · 21-23 February 2027</p>
+      <SpamTrap />
       <div className="brm-form__grid">
         <label>Full name<input className={inputClass} name="name" required maxLength={100} autoComplete="name" /></label>
         <label>Email<input className={inputClass} name="email" type="email" required maxLength={200} autoComplete="email" /></label>

@@ -83,6 +83,29 @@ export async function initializeDatabase() {
   for (const file of ["admins.json", "members.json", "club-members.json", "join-requests.json", "gallery.json", "hidden-gallery.json", "gallery-categories.json", "stories.json"]) await migrateLocalFile(file);
   for (const file of ["messages.jsonl", "brm-registrations.jsonl"]) await migrateLocalFile(file, true);
   await database.query("CREATE TABLE IF NOT EXISTS admin_password_resets (token_hash TEXT PRIMARY KEY, admin_id TEXT NOT NULL, expires_at TIMESTAMPTZ NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
+  await database.query("CREATE TABLE IF NOT EXISTS rate_limits (key TEXT PRIMARY KEY, count INTEGER NOT NULL, reset_at TIMESTAMPTZ NOT NULL)");
+}
+const memoryLimits = new Map<string, { count: number; resetAt: number }>();
+/** Adds one to a counter that starts again after its window. One query, so parallel requests cannot slip past. */
+export async function bumpLimit(key: string, windowSeconds: number): Promise<{ count: number; secondsLeft: number }> {
+  if (database) {
+    if (Math.random() < 0.02) await database.query("DELETE FROM rate_limits WHERE reset_at <= NOW()");
+    const result = await database.query(`INSERT INTO rate_limits (key, count, reset_at) VALUES ($1, 1, NOW() + $2::int * INTERVAL '1 second')
+      ON CONFLICT (key) DO UPDATE SET
+        count = CASE WHEN rate_limits.reset_at <= NOW() THEN 1 ELSE rate_limits.count + 1 END,
+        reset_at = CASE WHEN rate_limits.reset_at <= NOW() THEN EXCLUDED.reset_at ELSE rate_limits.reset_at END
+      RETURNING count, CEIL(EXTRACT(EPOCH FROM reset_at - NOW()))::int AS seconds_left`, [key, windowSeconds]);
+    return { count: result.rows[0].count, secondsLeft: result.rows[0].seconds_left };
+  }
+  const now = Date.now();
+  for (const [name, entry] of memoryLimits) if (entry.resetAt <= now) memoryLimits.delete(name);
+  const entry = memoryLimits.get(key) ?? { count: 0, resetAt: now + windowSeconds * 1000 };
+  entry.count += 1; memoryLimits.set(key, entry);
+  return { count: entry.count, secondsLeft: Math.ceil((entry.resetAt - now) / 1000) };
+}
+export async function clearLimits(keys: string[]) {
+  if (database) { await database.query("DELETE FROM rate_limits WHERE key = ANY($1::text[])", [keys]); return; }
+  for (const key of keys) memoryLimits.delete(key);
 }
 export async function savePasswordReset(tokenHash: string, adminId: string, expiresAt: Date) {
   if (database) {

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import ImagePlaceholder from "@/components/ImagePlaceholder";
+import { sized } from "@/lib/images";
 
 type Leader = [role: string, name: string, description: string];
 type LeaderRecord = { role: string; name: string; description: string; image?: string };
@@ -32,7 +33,7 @@ export default function LeadershipGrid({ leaders }: { leaders: Leader[] }) {
       <div className="leadership-grid">
         {visible.map(({ role, name, description, image }) => (
           <article key={`${role}-${name}`} className="leader-card">
-            {image ? <img src={image} alt={`Portrait of ${name}`} className="leader-photo leader-photo-image" /> : <ImagePlaceholder label={`Portrait: ${name}`} className="leader-photo" />}
+            {image ? <img src={sized(image, 500)} width={200} height={250} loading="lazy" decoding="async" alt={`Portrait of ${name}`} className="leader-photo leader-photo-image" /> : <ImagePlaceholder label={`Portrait: ${name}`} className="leader-photo" />}
             <h3>{role}</h3>
             <p className="leader-name">{name}</p>
             <p className="leader-description">{description}</p>

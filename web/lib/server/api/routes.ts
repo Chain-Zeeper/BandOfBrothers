@@ -5,8 +5,10 @@ import path from "node:path";
 import {
   AdminAccount, AdminGalleryItem, AdminMember, StoryPost, adminId, appendRecord, clean, defaultGalleryCategories,
   equalSecret, initialMembers, readJson, readLines, removeCloudinaryImage, requireAdmin, saveJson, saveLines,
-  consumePasswordReset, getPublishedStories, getPublishedStory, savePasswordReset, sessionSecret, signature, uploadImage,
+  clearLimits, consumePasswordReset, getPublishedStories, getPublishedStory, savePasswordReset, sessionSecret, signature, uploadImage,
 } from "./store";
+import { isRegistrationOpen, registrationLastDay, whatsappUrl } from "@/lib/brm";
+import { botError, day, hour, isBot, limitKey, minute, overLimit, sendTooMany, visitorKey } from "./rateLimit";
 
 const cookieName = "bob_admin";
 const router = Router();
@@ -31,12 +33,12 @@ function getEmailSender() {
   return { email, name };
 }
 
-async function sendEmail(to: string, subject: string, text: string, html?: string) {
+async function sendEmail(to: string, subject: string, text: string, html?: string, signal?: AbortSignal) {
   const apiKey = process.env.BREVO_API_KEY;
   if (!apiKey) throw new Error("Brevo email is not configured. Set BREVO_API_KEY in the deployment environment.");
   const sender = getEmailSender();
   const response = await fetch("https://api.brevo.com/v3/smtp/email", {
-    method: "POST", headers: { "api-key": apiKey, "Content-Type": "application/json", accept: "application/json" },
+    method: "POST", signal, headers: { "api-key": apiKey, "Content-Type": "application/json", accept: "application/json" },
     body: JSON.stringify({ sender, to: [{ email: to }], subject, textContent: text, ...(html ? { htmlContent: html } : {}) }),
   });
   if (!response.ok) {
@@ -44,6 +46,25 @@ async function sendEmail(to: string, subject: string, text: string, html?: strin
     const detail = typeof body.message === "string" ? body.message : typeof body.error === "string" ? body.error : `Brevo returned ${response.status}.`;
     throw new Error(detail);
   }
+}
+
+// Leaves out CID, emergency contact and blood group, because email is not a safe place for them.
+async function sendRegistrationEmail(rider: { name: string; email: string; motorcycle: string; shirtSize: string; mealPreference: string }) {
+  const line = (value: string) => value.replace(/\s+/g, " ");
+  const text = `Hello ${line(rider.name)},
+
+Thank you for registering for the Bhutan Riders Meet, 21–23 February 2027 in Panbang. We've received your details.
+
+Motorcycle: ${line(rider.motorcycle)}
+T-shirt size: ${line(rider.shirtSize)}
+Meal: ${line(rider.mealPreference)}
+
+We'll email you the final schedule, meeting point and fees once they're confirmed.
+
+If anything above is wrong, or you have a question, message us on WhatsApp: ${whatsappUrl}
+
+Band of Brothers MC Bhutan`;
+  await sendEmail(rider.email, "We've received your Bhutan Riders Meet registration", text, undefined, AbortSignal.timeout(10_000));
 }
 
 function withRegistrationLock<T>(task: () => Promise<T>): Promise<T> {
@@ -67,6 +88,9 @@ router.post("/api/contact", async (req, res) => {
   if (!clean(name, 100) || !clean(email, 200) || !/^\S+@\S+\.\S+$/.test(email) || !clean(message, 3000)) {
     res.status(400).json({ error: "Invalid name, email or message" }); return;
   }
+  if (isBot(req.body)) { res.status(400).json({ error: botError }); return; }
+  const wait = await overLimit(visitorKey("contact", req), 10, hour);
+  if (wait) { sendTooMany(res, wait, "messages"); return; }
   await appendRecord("messages.jsonl", { id: randomUUID(), name: name.trim(), email: email.trim(), message: message.trim(), read: false, at: new Date().toISOString() });
   res.status(201).json({ ok: true });
 });
@@ -85,6 +109,9 @@ router.post("/api/join-requests", async (req, res) => {
     const match = imageData.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/);
     if (!match || Buffer.byteLength(match[2], "base64") > 5 * 1024 * 1024) { res.status(400).json({ error: "Use a PNG, JPG or WebP profile photo up to 5 MB." }); return; }
   }
+  if (isBot(input)) { res.status(400).json({ error: botError }); return; }
+  const wait = await overLimit(visitorKey("join", req), 10, hour);
+  if (wait) { sendTooMany(res, wait, "membership requests"); return; }
   await withJoinRequestLock(async () => {
     const [requests, members, profiles] = await Promise.all([
       readJson<JoinRequest[]>("join-requests.json", []), readJson<ClubMember[]>("club-members.json", []), readJson<AdminMember[]>("members.json", initialMembers),
@@ -106,6 +133,7 @@ router.post("/api/join-requests", async (req, res) => {
 });
 
 router.post("/api/brm-registration", async (req, res) => {
+  if (!isRegistrationOpen(Date.now())) { res.status(403).json({ error: `Registration for the Bhutan Riders Meet closed at the end of ${registrationLastDay}.` }); return; }
   const input = req.body ?? {};
   const fields = {
     name: clean(input.name, 100), email: clean(input.email, 200), phone: clean(input.phone, 30),
@@ -118,7 +146,11 @@ router.post("/api/brm-registration", async (req, res) => {
     && /^\d{11}$/.test(fields.cidNumber ?? "") && (fields.phone ?? "").replace(/\D/g, "").length >= 7
     && ["Yes", "No"].includes(fields.pillion ?? "") && input.bhutaneseRider === "yes" && input.safetyAgreement === "yes" && input.ownRisk === "yes";
   if (!valid) { res.status(400).json({ error: "Please check your details and confirm all three event requirements." }); return; }
-  await withRegistrationLock(async () => {
+  if (isBot(input)) { res.status(400).json({ error: botError }); return; }
+  // Generous, because riders on one Wi-Fi or mobile network can share an address.
+  const wait = await overLimit(visitorKey("brm", req), 30, hour);
+  if (wait) { sendTooMany(res, wait, "registrations"); return; }
+  const saved = await withRegistrationLock(async () => {
     const registrations = await readLines("brm-registrations.jsonl");
     const emailKey = (fields.email ?? "").trim().toLowerCase();
     const phoneKey = (fields.phone ?? "").replace(/\D/g, "");
@@ -128,11 +160,21 @@ router.post("/api/brm-registration", async (req, res) => {
     );
     if (alreadyRegistered) {
       res.status(409).json({ error: "This email address or phone number is already registered for the Bhutan Riders Meet." });
-      return;
+      return false;
     }
     await appendRecord("brm-registrations.jsonl", { id: randomUUID(), ...fields, read: false, at: new Date().toISOString() });
-    res.status(201).json({ ok: true });
+    return true;
   });
+  if (!saved) return;
+  // The registration is already saved, so a failed email must not look like a failed registration.
+  let emailSent = false;
+  try {
+    // Keeps part of Brevo's daily allowance free for password resets, welcomes and announcements.
+    if (await overLimit(limitKey("brm-email", "all"), 200, day)) throw new Error("Daily limit of 200 confirmation emails reached.");
+    await sendRegistrationEmail({ name: fields.name!, email: fields.email!, motorcycle: fields.motorcycle!, shirtSize: fields.shirtSize!, mealPreference: fields.mealPreference! });
+    emailSent = true;
+  } catch (error) { console.error("BRM confirmation email failed:", error instanceof Error ? error.message : "Unknown email error."); }
+  res.status(201).json({ ok: true, emailSent });
 });
 
 router.post("/api/admin/login", async (req, res) => {
@@ -145,23 +187,22 @@ router.post("/api/admin/login", async (req, res) => {
   if (identity.length > 200 || suppliedPassword.length > 200) { res.status(401).json({ error: "Incorrect username or password." }); return; }
   const admins = await readJson<AdminAccount[]>("admins.json", []);
   const admin = admins.find((item) => equalSecret(identity.toLowerCase(), item.username.toLowerCase()) || Boolean(item.email && equalSecret(identity.toLowerCase(), item.email.toLowerCase())));
+  // Counted before the password is checked, so many guesses sent at once are still limited.
+  const visitorLimit = visitorKey("login", req); const accountLimit = limitKey("login-account", admin?.id ?? identity.toLowerCase());
+  const wait = await overLimit(visitorLimit, 10, 15 * minute) || await overLimit(accountLimit, 30, 15 * minute);
+  if (wait) { sendTooMany(res, wait, "login attempts"); return; }
   const hash = admin ? scryptSync(suppliedPassword, admin.salt, 64).toString("hex") : scryptSync(suppliedPassword, "invalid-admin-salt", 64).toString("hex");
   if (!admin || !equalSecret(hash, admin.passwordHash)) { res.status(401).json({ error: "Incorrect username or password." }); return; }
+  await clearLimits([visitorLimit, accountLimit]);
   const exp = String(Date.now() + 1000 * 60 * 60 * 8);
   const payload = `${admin.id}.${exp}`;
   res.setHeader("Set-Cookie", `${cookieName}=${encodeURIComponent(`${payload}.${signature(payload)}`)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800${process.env.NODE_ENV === "production" ? "; Secure" : ""}`);
   res.json({ ok: true });
 });
-const resetAttempts = new Map<string, { count: number; startedAt: number }>();
 router.post("/api/admin/password-reset/request", async (req, res) => {
-  const ip = req.ip || "unknown";
   const now = Date.now();
-  const attempt = resetAttempts.get(ip);
-  if (attempt && now - attempt.startedAt < 15 * 60 * 1000 && attempt.count >= 5) {
-    res.status(429).json({ error: "Too many reset requests. Please try again later." }); return;
-  }
-  if (!attempt || now - attempt.startedAt >= 15 * 60 * 1000) resetAttempts.set(ip, { count: 1, startedAt: now });
-  else attempt.count += 1;
+  const wait = await overLimit(visitorKey("reset", req), 5, 15 * minute);
+  if (wait) { sendTooMany(res, wait, "reset requests"); return; }
 
   const appUrl = process.env.PUBLIC_APP_URL ?? process.env.WEB_ORIGIN ?? "http://localhost:3000";
   if (!process.env.BREVO_API_KEY || !process.env.EMAIL_FROM) { res.status(503).json({ error: "Password recovery email is not configured yet. Set BREVO_API_KEY and EMAIL_FROM in the deployment environment." }); return; }
@@ -175,7 +216,8 @@ router.post("/api/admin/password-reset/request", async (req, res) => {
 
   const admins = await readJson<AdminAccount[]>("admins.json", []);
   const admin = admins.find((item) => item.email?.toLowerCase() === email);
-  if (admin) {
+  // Over this limit the reply stays the same, so it does not reveal which emails belong to administrators.
+  if (admin && !await overLimit(limitKey("reset-account", admin.id), 5, hour)) {
     const token = randomBytes(32).toString("hex");
     const tokenHash = createHash("sha256").update(token).digest("hex");
     await savePasswordReset(tokenHash, admin.id, new Date(now + 30 * 60 * 1000));
@@ -303,10 +345,19 @@ router.delete("/api/admin/messages/:id", requireAdmin, async (req, res) => {
 });
 router.get("/api/admin/brm-registrations", requireAdmin, async (_req, res) => res.json(await readLines("brm-registrations.jsonl")));
 router.patch("/api/admin/brm-registrations/:id/read", requireAdmin, async (req, res) => {
-  const rows = await readLines("brm-registrations.jsonl"); const found = rows.some((item) => item.id === req.params.id);
-  if (!found) { res.status(404).json({ error: "Registration not found." }); return; }
-  await saveLines("brm-registrations.jsonl", rows.map((item) => item.id === req.params.id ? { ...item, read: true } : item));
-  res.json({ ok: true });
+  await withRegistrationLock(async () => {
+    const rows = await readLines("brm-registrations.jsonl"); const found = rows.some((item) => item.id === req.params.id);
+    if (!found) { res.status(404).json({ error: "Registration not found." }); return; }
+    await saveLines("brm-registrations.jsonl", rows.map((item) => item.id === req.params.id ? { ...item, read: true } : item));
+    res.json({ ok: true });
+  });
+});
+router.delete("/api/admin/brm-registrations/:id", requireAdmin, async (req, res) => {
+  await withRegistrationLock(async () => {
+    const rows = await readLines("brm-registrations.jsonl"); const next = rows.filter((item) => item.id !== req.params.id);
+    if (next.length === rows.length) { res.status(404).json({ error: "Registration not found." }); return; }
+    await saveLines("brm-registrations.jsonl", next); res.json({ ok: true });
+  });
 });
 router.get("/api/admin/join-requests", requireAdmin, async (_req, res) => {
   const pending = await withJoinRequestLock(async () => {

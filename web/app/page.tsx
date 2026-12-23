@@ -1,9 +1,13 @@
 import Link from "next/link";
 import Image from "next/image";
 import Countdown from "@/components/Countdown";
+import { meetPhase } from "@/lib/brm";
 import ContactForm from "@/components/ContactForm";
 import StoryTimeline from "@/components/StoryTimeline";
 import LatestStories from "@/components/LatestStories";
+import RevGauge from "@/components/RevGauge";
+import CountUp from "@/components/CountUp";
+import RideGame from "@/components/RideGame";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +25,13 @@ const values = [
   ["Service & compassion", "Responding to community needs with empathy and generosity."],
 ];
 const valueImages = ["/ride-value-brotherhood.png", "/ride-value-adventure.png", "/ride-value-nature_1.png", "/ride-value-compassion_2.png"];
+const roadWords = ["Ride together", "Thimphu", "Bond forever", "Panbang", "Give back", "Pasighat"];
+const clubNumbers: [value: number, from: number, label: string][] = [
+  [2016, 1980, "The year of our first group ride"],
+  [23, 0, "Riders who came together in 2018"],
+  [11, 0, "Founding riders in Thimphu, 2025"],
+  [4, 0, "Chapters across Bhutan"],
+];
 const wrap = "mx-auto max-w-[1320px] px-6";
 const h2 = "font-display text-5xl uppercase leading-none";
 const eyebrow = "mb-4 text-xs font-bold uppercase tracking-[.18em] text-stone";
@@ -29,14 +40,16 @@ const arrowIcon = <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" classN
 export default function Home() {
   return (
     <main>
-      <section className="hero-section relative flex min-h-[620px] items-center overflow-hidden bg-coal md:min-h-[min(760px,calc(100svh-92px))]">
-        <Image src="/band-of-brothers-club-photo.jpeg" alt="Band of Brothers Motorcycle Club members standing together" fill priority sizes="100vw" className="hero-background object-cover" />
+      <section data-headlight className="hero-section relative flex min-h-[620px] items-center overflow-hidden bg-coal md:min-h-[min(760px,calc(100svh-92px))]">
+        <div className="hero-media"><Image src="/band-of-brothers-club-photo.jpeg" alt="Band of Brothers Motorcycle Club members standing together" fill priority fetchPriority="high" sizes="100vw" className="hero-background object-cover" /></div>
         <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/55 to-black/10" />
         <div className="absolute inset-0 bg-gradient-to-t from-ink/80 via-transparent to-black/10" />
+        <div className="hero-headlight" aria-hidden="true" />
         <div className={`${wrap} hero-copy relative w-full translate-y-12 py-16 md:translate-y-16 md:py-24`}>
           <h1 className="max-w-xl font-display text-5xl uppercase leading-[.98] sm:text-6xl md:text-7xl">Ride together<span className="mt-2 block text-stone">Bond forever</span></h1>
           <p className="my-6 max-w-sm text-sm leading-6 md:text-base">We ride for the journey. We stand for each other.<br className="hidden sm:block" /> We give back to the place we call home.</p>
           <Link href="/join" className="inline-flex items-center gap-3 bg-bone px-6 py-4 text-xs font-bold text-ink">Apply to Join {arrowIcon}</Link>
+          <RevGauge />
         </div>
       </section>
 
@@ -49,10 +62,14 @@ export default function Home() {
               <h2 className="mt-1 font-display text-3xl uppercase">Bhutan Riders Meet <span className="text-rust">2027</span></h2>
               <p className="mt-1 text-xs text-ink/70">Panbang, Bhutan · 21–23 February</p>
             </div>
-            <Countdown showSeconds={false} />
+            <Countdown initialNow={now} />
             <Link href="/register" className="inline-flex items-center gap-2 bg-ink px-5 py-3 text-xs font-bold text-bone hover:bg-rust">Explore the meet {arrowIcon}</Link>
           </div>
         </div>
+      </div>
+
+      <div className="road-strip" aria-hidden="true">
+        {[0, 1].map((copy) => <ul key={copy}>{[...roadWords, ...roadWords].map((word, i) => <li key={i}>{word}</li>)}</ul>)}
       </div>
 
       <section className={`${wrap} grid items-center gap-12 py-24 md:grid-cols-2`}>
@@ -65,6 +82,12 @@ export default function Home() {
         </div>
         <Image src="/brotherhood-buddha-group.jpeg" alt="Band of Brothers members together at Buddha Dordenma in Bhutan" width={1280} height={960} sizes="(min-width: 1380px) 636px, (min-width: 768px) calc(50vw - 24px), calc(100vw - 48px)" className="reveal-image aspect-[4/3] w-full object-cover" />
       </section>
+
+      <div className={`${wrap} pb-24`}>
+        <dl className="club-numbers">
+          {clubNumbers.map(([value, from, label]) => <div key={label}><dt>{label}</dt><dd><CountUp value={value} from={from} /></dd></div>)}
+        </dl>
+      </div>
 
       <section id="story" className={`${wrap} pb-20`}>
         <p className={eyebrow}>The journey before the patch</p>
@@ -92,7 +115,7 @@ export default function Home() {
 
       <section className={`${wrap} py-16`}>
         <p className={eyebrow}>Out on the road</p>
-        <h2 className={`${h2} mb-8`}>The next adventure.</h2>
+        <h2 className={`${h2} mb-8`}>{over ? "Our last big ride." : "The next adventure."}</h2>
         <Link href="/register" data-reveal className="reveal adventure-card grid border border-white/15 md:grid-cols-[1.15fr_1fr]">
           <Image src="/panbang-venue.webp" alt="Panbang Riders Meet venue surrounded by Bhutanese hills" width={1672} height={1117} sizes="(min-width: 1380px) 690px, (min-width: 768px) 50vw, calc(100vw - 48px)" className="min-h-56 w-full object-cover" />
           <div className="p-9">
@@ -101,6 +124,12 @@ export default function Home() {
             <p className="text-sm text-stone">Thimphu - Panbang<br />Three days. A new destination. One riding community.</p>
           </div>
         </Link>
+      </section>
+
+      <section id="ride-game" className={`${wrap} pb-20 pt-4`}>
+        <h2 className={`${h2} mb-3`}>Ride the mountains.</h2>
+        <p className="mb-8 max-w-lg text-sm leading-6 text-stone">{over ? "Take a quick spin between rides." : "Take a quick spin while you wait for the real one."} Set a score, then send it to the group.</p>
+        <RideGame />
       </section>
 
       <LatestStories />
