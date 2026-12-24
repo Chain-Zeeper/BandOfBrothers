@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import BikeIcon from "@/components/BikeIcon";
 
 const chapterLeads = [
-  { region: "East", chapter: "East Chapter", name: "Apala", clubRole: "Member" },
-  { region: "West", chapter: "West Chapter", name: "Sonam Tshering", clubRole: "Club Chief" },
-  { region: "Central", chapter: "Central Chapter", name: "Rigzin", clubRole: "Member" },
-  { region: "South", chapter: "South Chapter", name: "Junior", clubRole: "Member" },
+  { region: "East", chapter: "East Chapter", name: "Apala", clubRole: "Member", image: "/apala-east.jpeg" },
+  { region: "West", chapter: "West Chapter", name: "Sonam Tshering", clubRole: "Club Chief", image: "/chief-leadership.jpeg" },
+  { region: "Central", chapter: "Central Chapter", name: "Rigzin", clubRole: "Member", image: "/rinzin-central.jpeg" },
+  { region: "South", chapter: "South Chapter", name: "Junior", clubRole: "Member", image: "/junior-south.png" },
 ];
 const positions = [
   { left: "72%", top: "55%" },
@@ -21,10 +22,6 @@ export default function ChapterMap() {
   const selected = chapterLeads[active];
   const chooseChapter = (index: number) => {
     setActive(index);
-    document.querySelectorAll<HTMLElement>(".chapter-card").forEach((card, cardIndex) => {
-      card.classList.toggle("is-highlighted", cardIndex === index);
-    });
-    document.getElementById(`chapter-card-${index}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
   };
 
   return (
@@ -45,7 +42,7 @@ export default function ChapterMap() {
         <a className="chapter-map__credit" href="https://commons.wikimedia.org/wiki/File:Bhutan_blank_map.svg" target="_blank" rel="noreferrer">Map outline: Wikimedia Commons</a>
       </div>
       <div className="chapter-map-info" aria-live="polite" aria-atomic="true">
-        <div><span>{selected.region} Chapter</span><h3>{selected.chapter}</h3></div>
+        <div className="chapter-map-info__identity"><Image src={selected.image} alt={`${selected.name}, ${selected.chapter} Chapter Head`} width={96} height={128} sizes="96px" /><h3>{selected.chapter}</h3></div>
         <div><span>Chapter head</span><strong>{selected.name}</strong></div>
         <div><span>Club role</span><strong>{selected.clubRole}</strong></div>
       </div>

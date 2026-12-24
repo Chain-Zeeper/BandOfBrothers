@@ -49,6 +49,57 @@ function flags(ctx: CanvasRenderingContext2D, width: number, scroll: number) {
   }
 }
 
+function dzongHouse(ctx: CanvasRenderingContext2D, x: number, y: number, scale = 1) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
+  // Whitewashed Bhutanese house with a timber band and broad, flared roof.
+  ctx.fillStyle = "#d8cbb0"; ctx.fillRect(-24, -28, 48, 28);
+  ctx.fillStyle = "#6b3e32"; ctx.fillRect(-25, -19, 50, 5);
+  ctx.fillStyle = "#a84e39"; ctx.fillRect(-20, -15, 40, 3);
+  ctx.fillStyle = "#3b2926"; ctx.beginPath(); ctx.moveTo(-31, -28); ctx.lineTo(-23, -38); ctx.lineTo(23, -38); ctx.lineTo(31, -28); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#b56e43"; ctx.fillRect(-26, -29, 52, 3);
+  ctx.fillStyle = "#47302a"; ctx.fillRect(-5, -15, 10, 15);
+  ctx.fillStyle = "#334353"; ctx.fillRect(-17, -23, 7, 7); ctx.fillRect(10, -23, 7, 7);
+  ctx.strokeStyle = "#b78a4e"; ctx.lineWidth = 1; ctx.strokeRect(-17, -23, 7, 7); ctx.strokeRect(10, -23, 7, 7);
+  ctx.restore();
+}
+
+function chorten(ctx: CanvasRenderingContext2D, x: number, y: number, scale = 1) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
+  ctx.fillStyle = "#c9bda5";
+  ctx.fillRect(-15, -4, 30, 4); ctx.fillRect(-12, -14, 24, 10);
+  ctx.beginPath(); ctx.moveTo(-9, -14); ctx.quadraticCurveTo(-8, -28, 0, -31); ctx.quadraticCurveTo(8, -28, 9, -14); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#a44b38"; ctx.fillRect(-12, -16, 24, 3); ctx.fillRect(-8, -25, 16, 2);
+  ctx.fillStyle = "#d3a654"; ctx.fillRect(-2, -37, 4, 7); ctx.beginPath(); ctx.arc(0, -39, 2, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#674338"; ctx.fillRect(-3, -9, 6, 5);
+  ctx.restore();
+}
+
+function buddhaLandmark(ctx: CanvasRenderingContext2D, x: number, y: number, scale = 1) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
+  // A small, peaceful seated Buddha silhouette on a stepped monastery plinth.
+  ctx.fillStyle = "#704437"; ctx.fillRect(-31, -8, 62, 8); ctx.fillRect(-25, -13, 50, 5);
+  ctx.fillStyle = "#d6a654";
+  ctx.beginPath(); ctx.ellipse(0, -18, 20, 7, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-16, -20); ctx.quadraticCurveTo(-14, -34, -7, -37); ctx.lineTo(-5, -46); ctx.quadraticCurveTo(0, -50, 5, -46); ctx.lineTo(7, -37); ctx.quadraticCurveTo(14, -34, 16, -20); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.arc(0, -51, 6, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#f0d28a"; ctx.beginPath(); ctx.arc(0, -57, 2, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "#8e593c"; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(-9, -38); ctx.quadraticCurveTo(0, -31, 9, -38); ctx.moveTo(-7, -30); ctx.lineTo(7, -30); ctx.stroke();
+  ctx.restore();
+}
+
+function bhutanLandmarks(ctx: CanvasRenderingContext2D, width: number, scroll: number) {
+  const spacing = 920;
+  const offset = (scroll * 0.12) % spacing;
+  for (let x = -spacing - offset; x < width + spacing; x += spacing) {
+    dzongHouse(ctx, x + 105, 237, 0.9);
+    chorten(ctx, x + 295, 240, 0.8);
+    buddhaLandmark(ctx, x + 530, 235, 1.05);
+    chorten(ctx, x + 765, 243, 0.65);
+    dzongHouse(ctx, x + 850, 239, 0.62);
+  }
+}
+
 function bike(ctx: CanvasRenderingContext2D, x: number, y: number, spin: number, lean: number) {
   ctx.save();
   ctx.translate(x + BIKE.w / 2, y - 12);
@@ -76,10 +127,37 @@ function bike(ctx: CanvasRenderingContext2D, x: number, y: number, spin: number,
   ctx.beginPath(); ctx.moveTo(-4, -13); ctx.quadraticCurveTo(4, -24, 15, -17); ctx.lineTo(12, -11); ctx.lineTo(-4, -11); ctx.fill();
   ctx.fillStyle = "#1c1c1c"; ctx.fillRect(-26, -16, 23, 5);
   ctx.fillStyle = "#ffe2a3"; ctx.beginPath(); ctx.arc(19, -19, 3.5, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = "#2b3440"; ctx.lineWidth = 6;
-  ctx.beginPath(); ctx.moveTo(-11, -18); ctx.lineTo(1, -13); ctx.lineTo(-1, -3); ctx.stroke();
-  ctx.strokeStyle = "#101010"; ctx.lineWidth = 10;
-  ctx.beginPath(); ctx.moveTo(-11, -20); ctx.lineTo(-6, -34); ctx.stroke();
+  // Bhutanese gho: knee-length striped wrap, folded into a kera, under a riding vest.
+  ctx.fillStyle = "#442d2a";
+  ctx.beginPath(); ctx.moveTo(-13, -21); ctx.lineTo(-3, -24); ctx.lineTo(7, -18); ctx.lineTo(10, -2);
+  ctx.lineTo(4, 1); ctx.lineTo(-19, 0); ctx.lineTo(-22, -7); ctx.lineTo(-18, -15); ctx.closePath(); ctx.fill();
+  ctx.save();
+  ctx.beginPath(); ctx.moveTo(-13, -20); ctx.lineTo(-4, -23); ctx.lineTo(5, -17); ctx.lineTo(8, -3);
+  ctx.lineTo(3, -1); ctx.lineTo(-17, -2); ctx.lineTo(-20, -8); ctx.closePath(); ctx.clip();
+  ctx.fillStyle = "#8c4938"; ctx.fillRect(-23, -24, 34, 28);
+  for (let stripe = -22; stripe < 12; stripe += 5) {
+    ctx.fillStyle = stripe % 2 ? "#d09a58" : "#552e2b";
+    ctx.fillRect(stripe, -22, 2, 28);
+    ctx.fillStyle = "#d6c4a0"; ctx.fillRect(stripe + 2, -22, 1, 28);
+  }
+  ctx.strokeStyle = "#3a2926"; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(-23, -5); ctx.lineTo(11, -5); ctx.moveTo(-23, -3); ctx.lineTo(11, -3); ctx.stroke();
+  ctx.restore();
+  // Broad folded waist and crossed front panel are key gho details.
+  ctx.fillStyle = "#d8c69f"; ctx.fillRect(-19, -11, 25, 4);
+  ctx.fillStyle = "#eee5d2"; ctx.fillRect(-18, -10, 23, 1);
+  ctx.fillStyle = "#69392f";
+  ctx.beginPath(); ctx.moveTo(-13, -21); ctx.lineTo(-5, -23); ctx.lineTo(1, -16); ctx.lineTo(-5, -11); ctx.lineTo(-17, -14); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = "#d6aa6c"; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(-11, -20); ctx.lineTo(-7, -17); ctx.lineTo(-11, -14); ctx.moveTo(-7, -21); ctx.lineTo(-3, -18); ctx.stroke();
+  // Dark sleeveless motorcycle vest over the gho, with a small club-color detail.
+  ctx.fillStyle = "#171717";
+  ctx.beginPath(); ctx.moveTo(-11, -21); ctx.lineTo(-7, -32); ctx.lineTo(-2, -32); ctx.lineTo(3, -23); ctx.lineTo(1, -15); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#a84f39"; ctx.fillRect(-7, -26, 3, 4);
+  ctx.strokeStyle = "#754638"; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(-10, -20); ctx.lineTo(1, -15); ctx.lineTo(-1, -7); ctx.stroke();
+  ctx.strokeStyle = "#f1f0eb"; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(-1, -7); ctx.lineTo(3, -6); ctx.stroke();
   ctx.lineWidth = 4; ctx.strokeStyle = "#2a2a2a";
   ctx.beginPath(); ctx.moveTo(-5, -34); ctx.lineTo(3, -26); ctx.lineTo(9, -28); ctx.stroke();
   ctx.fillStyle = "#d8874b"; ctx.beginPath(); ctx.arc(-3, -44, 7, 0, Math.PI * 2); ctx.fill();
@@ -146,6 +224,7 @@ export default function RideGame() {
       ctx.fillStyle = "#f3c98b"; ctx.beginPath(); ctx.arc(width * 0.74, 128, 30, 0, Math.PI * 2); ctx.fill();
       ridge(ctx, width, r.scroll * 0.06, 215, 190, "#4a3740", 0.4);
       ridge(ctx, width, r.scroll * 0.16, 240, 130, "#33282c", 2.1);
+      bhutanLandmarks(ctx, width, r.scroll);
       flags(ctx, width, r.scroll * 0.45);
       ctx.fillStyle = "#1c1a1a"; ctx.fillRect(0, GROUND, width, HEIGHT - GROUND);
       ctx.fillStyle = "#b9b2ab"; ctx.fillRect(0, GROUND, width, 2);

@@ -27,7 +27,9 @@ export default function RegisterPage() {
         <p className="brm-lead">Three days of riding, friendship and new beginnings. Panbang, Bhutan — a new destination, one riding community.</p>
       </div>
       <div className="brm-feature">
-        <Image src="/panbang-venue.webp" alt="Panbang venue and surrounding hills" width={1672} height={1117} sizes="(min-width: 1000px) 60vw, 100vw" priority fetchPriority="high" className="brm-feature__image object-cover" />
+        <div className="brm-feature__visual">
+          <Image src="/brm-location-banner.jpg" alt="Panbang Riders Meet location collage with the venue, river and chorten" width={2400} height={900} sizes="(min-width: 1000px) 60vw, 100vw" priority fetchPriority="high" className="brm-feature__image" />
+        </div>
         <div className="brm-feature__copy">
           <Image src="/bhutan-riders-meet-logo.png" alt="Bhutan Riders Meet: Ride, Explore, Connect" width={1536} height={1024} sizes="(min-width: 801px) 260px, 180px" className="brm-feature__logo" />
           <h2>Panbang.<br />Where we come together.</h2>
@@ -72,7 +74,14 @@ export default function RegisterPage() {
 
     <section className="brm-wrap brm-bottom">
       <div><h2 className="brm-heading">Before you ride.</h2><div className="brm-faq">{faq.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div><a className="brm-contact" href="/#contact">Questions? Contact the organisers ↗</a></div>
-      <div><h2 className="brm-heading">Find Panbang.</h2><div className="brm-map"><iframe title="Live map of Panbang, Zhemgang, Bhutan" src="https://maps.google.com/maps?q=Panbang%2C%20Zhemgang%2C%20Bhutan&t=&z=13&ie=UTF8&iwloc=&output=embed" loading="lazy" referrerPolicy="no-referrer-when-downgrade" /></div><a className="brm-contact" href="https://maps.google.com/?q=Panbang,+Zhemgang,+Bhutan" target="_blank" rel="noreferrer">Open directions ↗</a></div>
+      <div className="brm-location">
+        <h2 className="brm-heading">Our meet-up location</h2>
+        <div className="brm-location-card">
+          <Image src="/brm-location-banner.jpg" alt="Scenes from the Bhutan Riders Meet location" width={2400} height={900} sizes="(min-width: 800px) 40vw, 100vw" className="brm-location-card__banner" />
+          <div className="brm-location-card__map"><iframe title="Map centered on the exact Bhutan Riders Meet pin" src="https://maps.google.com/maps?q=26.8400254%2C90.9508019&z=17&output=embed" loading="lazy" referrerPolicy="no-referrer-when-downgrade" /></div>
+          <div className="brm-location-card__footer"><div><span>Exact meet-up pin</span><strong>26.8400254, 90.9508019</strong></div><a href="https://maps.app.goo.gl/ZFFRm5LogJD7g9cS8?g_st=ic" target="_blank" rel="noreferrer">Open this location ↗</a></div>
+        </div>
+      </div>
     </section>
   </main>;
 }

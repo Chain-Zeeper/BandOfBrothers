@@ -13,14 +13,7 @@ const leaders: [string, string, string][] = [
   ["Treasurer", "SRK", "Maintains records of club funds and transactions."],
   ["Tail Gunner", "Pizza", "Rides at the rear, watching over the group and assisting riders on the road."],
 ];
-const chapters = [
-  ["East Chapter", "Apala", "East Chapter Head", "Member", "/apala-east.jpeg"],
-  ["West Chapter", "Sonam Tshering", "West Chapter Head", "Club Chief", "/chief-leadership.jpeg"],
-  ["Central Chapter", "Rigzin", "Central Chapter Head", "Member", "/rinzin-central.jpeg"],
-  ["South Chapter", "Junior", "South Chapter Head", "Member", "/junior-south.png"],
-];
 const Arrow = () => <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className="size-4"><path d="M4 12 12 4M5 4h7v7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>;
-const Pin = () => <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="size-4"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z" stroke="currentColor" strokeWidth="1.5"/><circle cx="12" cy="10" r="2.2" stroke="currentColor" strokeWidth="1.5"/></svg>;
 
 export default function AboutPage() {
   return (
@@ -52,18 +45,6 @@ export default function AboutPage() {
       <section className="about-section about-wide">
         <h2 className="about-heading about-chapters-heading">Four chapters.<br />One brotherhood.</h2>
         <ChapterMap />
-        <div className="chapter-grid">
-          {chapters.map(([chapter, name, role, rank, image], i) => (
-            <article key={chapter} id={`chapter-card-${i}`} className="chapter-card">
-              <div className="chapter-meta"><span>{String(i + 1).padStart(2, "0")} / Bhutan</span><Pin /></div>
-              <Image src={image} alt={`${name}, ${chapter} Chapter Head`} width={600} height={800} sizes="188px" className="chapter-photo object-cover object-top" />
-              <h3>{chapter}</h3>
-              <p className="chapter-name">{name}</p>
-              <p className="chapter-role">{role}<br />{rank}</p>
-              <Link href="/#contact" className="about-text-link">Connect with us <Arrow /></Link>
-            </article>
-          ))}
-        </div>
       </section>
 
       <section className="about-cta about-wide">

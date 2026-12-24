@@ -119,7 +119,7 @@ export default function Home() {
         <p className={eyebrow}>Out on the road</p>
         <h2 className={`${h2} mb-8`}>{over ? "Our last big ride." : "The next adventure."}</h2>
         <Link href="/register" data-reveal className="reveal adventure-card grid border border-white/15 md:grid-cols-[1.15fr_1fr]">
-          <Image src="/panbang-venue.webp" alt="Panbang Riders Meet venue surrounded by Bhutanese hills" width={1672} height={1117} sizes="(min-width: 1380px) 690px, (min-width: 768px) 50vw, calc(100vw - 48px)" className="min-h-56 w-full object-cover" />
+          <Image src="/brm-location-banner.jpg" alt="Panbang Riders Meet location collage with the venue, river and chorten" width={2400} height={900} sizes="(min-width: 1380px) 690px, (min-width: 768px) 50vw, calc(100vw - 48px)" className="block h-auto w-full object-contain" />
           <div className="p-9">
             <p className="text-xs font-bold uppercase">21-23 Feb 2027</p>
             <h3 className="my-2 font-display text-3xl">1st Bhutan Riders Meet</h3>
