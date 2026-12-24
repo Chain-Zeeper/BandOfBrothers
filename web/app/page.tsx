@@ -38,6 +38,8 @@ const eyebrow = "mb-4 text-xs font-bold uppercase tracking-[.18em] text-stone";
 const arrowIcon = <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className="size-4"><path d="M4 12 12 4M5 4h7v7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 
 export default function Home() {
+  const now = Date.now();
+  const over = meetPhase(now) === "over";
   return (
     <main>
       <section data-headlight className="hero-section relative flex min-h-[620px] items-center overflow-hidden bg-coal md:min-h-[min(760px,calc(100svh-92px))]">

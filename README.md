@@ -11,7 +11,7 @@ Band of Brothers MC Bhutan is the public website and administration system for t
 - **Charity & community (`/charity`)**: community and service activities.
 - **Gallery (`/gallery`)**: photographs grouped by category, with a full-screen photo viewer.
 - **Stories (`/stories`)**: published ride reports, community news, and club posts. Each story has its own page at `/stories/{slug}`.
-- **Register for BRM (`/register`)**: event information, countdown, and registration form. The API rejects submissions using an email address or phone number that is already registered. After registering, the rider gets a confirmation email.
+- **Register for BRM (`/register`)**: event information, countdown, and registration form. The API rejects submissions using an email address or phone number that is already registered. After registering, the rider gets a confirmation email. The page changes by itself as described under [BRM dates](#brm-dates).
 - **Join the club (`/join`)**: membership information and an application form with blood group and optional profile photo. Email addresses and phone numbers already used by an application or member are rejected.
 - **Contact**: visitors can send the club a message from the home page.
 
@@ -56,6 +56,19 @@ The API can store records in either local files or PostgreSQL:
 - Uploaded images are stored in Cloudinary. The database stores their URLs and Cloudinary public IDs so admins can replace or remove uploads.
 
 Admin login uses a signed, HTTP-only cookie. The primary account is seeded from environment settings on first setup; account passwords are then stored as salted hashes in PostgreSQL. Password recovery, announcements, membership emails, and BRM confirmations use the Brevo transactional email API.
+
+## BRM dates
+
+The dates are set in `web/lib/brm.ts`, in Bhutan time. The site follows them without a new deployment:
+
+| When | What happens |
+| --- | --- |
+| Until the end of 14 February 2027 | Registration is open and the countdown runs |
+| 15-20 February | Registration is closed; the countdown continues |
+| 21-23 February | The countdown is replaced by "The ride is on!" |
+| From 24 February | A thank-you message with a link to the gallery |
+
+After closing, the form is replaced by the club's WhatsApp link and the API refuses new registrations with `403`. For the next event, update `web/lib/brm.ts` and the event details in `web/app/register/page.tsx`, `web/app/page.tsx`, the registration form, and the confirmation email.
 
 ## Security
 
